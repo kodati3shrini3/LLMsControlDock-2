@@ -4,8 +4,12 @@ package main
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds the file in memory.
 	"bytes"
+	// compress/zlib packs the logo's pixels, as the PDF image format expects.
+	"compress/zlib"
 	// fmt formats numbers and text.
 	"fmt"
+	// image/png reads the embedded logo picture.
+	"image/png"
 	// strings splits and joins text.
 	"strings"
 	// time stamps the file.
@@ -24,6 +28,8 @@ const (
 	pdfBottom = 78.0
 	// pdfLeading is the line height as a multiple of the font size.
 	pdfLeading = 1.3
+	// pdfLogoWidth is the width of the logo at the top of the first page, in points (about 5.3 cm); the height follows the picture's shape.
+	pdfLogoWidth = 150.0
 ) // end of the page constants
 
 // pdfWinAnsi maps the few characters beyond plain ASCII and Latin-1 that this program writes to their code in the WinAnsi encoding of the built-in PDF fonts.
@@ -191,6 +197,10 @@ type pdfDoc struct {
 	pages []*bytes.Buffer
 	// y is the height of the next line on the current page.
 	y float64
+	// logoData holds the logo's pixels (red, green, blue, 8 bits each, on white) packed with zlib; it is empty when the logo could not be read.
+	logoData []byte
+	// logoW and logoH are the logo's size in pixels.
+	logoW, logoH int
 } // end of pdfDoc
 
 // newPDF starts a document with its first page.
@@ -199,9 +209,57 @@ func newPDF(title, subject, footerNotice, footerLine string, created time.Time) 
 	d := &pdfDoc{title: title, subject: subject, footerNotice: footerNotice, footerLine: footerLine, created: created.UTC()}
 	// The first page.
 	d.newPage()
+	// The logo at the top of the first page.
+	d.addLogo()
 	// Hand it back.
 	return d
 } // end of newPDF
+
+// addLogo prepares the logo picture and draws it at the top of the first page; when the picture cannot be read the report simply has no logo.
+func (d *pdfDoc) addLogo() {
+	// Read the embedded picture.
+	img, err := png.Decode(bytes.NewReader(appLogo))
+	// A damaged picture: no logo, but a complete report.
+	if err != nil {
+		// Nothing to draw.
+		return
+	} // end of the read check
+	// The size in pixels.
+	b := img.Bounds()
+	// The pixels, three bytes each.
+	rgb := make([]byte, 0, b.Dx()*b.Dy()*3)
+	// Row by row, from the top.
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		// Pixel by pixel.
+		for x := b.Min.X; x < b.Max.X; x++ {
+			// The colour and the transparency, each 0 to 65535, colour already multiplied by the transparency.
+			r, g, bl, a := img.At(x, y).RGBA()
+			// Lay the pixel on white paper: add the white that shows through, then keep the top 8 bits.
+			rgb = append(rgb, byte((r+0xffff-a)>>8), byte((g+0xffff-a)>>8), byte((bl+0xffff-a)>>8))
+		} // end of the column loop
+	} // end of the row loop
+	// The packed pixels.
+	var packed bytes.Buffer
+	// The packer.
+	zw, err := zlib.NewWriterLevel(&packed, zlib.BestCompression)
+	// The level is valid, so this cannot fail; stay safe anyway.
+	if err != nil {
+		// No logo.
+		return
+	} // end of the packer check
+	// Pack.
+	zw.Write(rgb)
+	// Finish the packing.
+	zw.Close()
+	// Keep the result and the size.
+	d.logoData, d.logoW, d.logoH = packed.Bytes(), b.Dx(), b.Dy()
+	// The height on the page keeps the picture's shape.
+	h := pdfLogoWidth * float64(d.logoH) / float64(d.logoW)
+	// The drawing instruction: save the state, scale and move the unit square to the picture's place, draw the picture, restore the state.
+	fmt.Fprintf(d.pages[0], "q %.2f 0 0 %.2f %.2f %.2f cm /Logo Do Q\n", pdfLogoWidth, h, pdfMargin, d.y-h)
+	// Move the first line of text under the logo, with a little space.
+	d.y -= h + 10
+} // end of addLogo
 
 // newPage starts a new page.
 func (d *pdfDoc) newPage() {
@@ -335,15 +393,27 @@ func (d *pdfDoc) bytes() []byte {
 	obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
 	// Object 5: the document information.
 	obj(fmt.Sprintf("<< /Title (%s) /Subject (%s) /Producer (LLMsControlDock %s) /Creator (LLMsControlDock) /CreationDate (D:%s) >>", pdfEscape(d.title), pdfEscape(d.subject), appVersion, d.created.Format("20060102150405Z0700")))
+	// The resources of every page: the two fonts, and the logo when there is one (its object comes after all pages and their contents).
+	res := "/Font << /F1 3 0 R /F2 4 0 R >>"
+	// With a logo.
+	if d.logoData != nil {
+		// The logo is the object after the last page content: pages and contents are objects 6 to 5+2n.
+		res += fmt.Sprintf(" /XObject << /Logo %d 0 R >>", 6+2*n)
+	} // end of the logo check
 	// Each page and its content.
 	for i, page := range d.pages {
 		// The footer on this page.
 		d.footer(page, i+1, n)
 		// The page object: size, fonts and the content.
-		obj(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>", pdfPageW, pdfPageH, 7+2*i))
+		obj(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << %s >> /Contents %d 0 R >>", pdfPageW, pdfPageH, res, 7+2*i))
 		// The content stream object.
 		obj(fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", page.Len(), page.String()))
 	} // end of the page loop
+	// The logo picture: raw red-green-blue pixels, packed with zlib.
+	if d.logoData != nil {
+		// The picture object, with its size and the packed pixels.
+		obj(fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream", d.logoW, d.logoH, len(d.logoData), d.logoData))
+	} // end of the logo object
 	// Where the cross-reference table starts.
 	xref := out.Len()
 	// The table: one entry of exactly 20 bytes for each object, and the free entry 0.
