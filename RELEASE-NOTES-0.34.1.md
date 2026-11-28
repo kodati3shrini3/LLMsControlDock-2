@@ -56,7 +56,10 @@ To update from an earlier release, follow "Update to a newer release" in the REA
 ## Verified so far
 
 - An automated suite of tests passes on Linux ARM64 (DGX Spark) for the final code of this release. The new tests cover the logo picture, its place on the monitor, About and Help pages, the white plate, and the logo in the comparison PDF (its pixels, its place on the first page only, and that the text starts under it).
-- The logo on the comparison PDF is covered by those automated tests; a real report has not been inspected by hand.
+- The GitHub workflow (go vet, build, start-up check and automated tests on each of the six systems) completed successfully on the final code of this release, commit `c5c8406`: [run 46182831441](https://github.com/kodati3shrini3/LLMsControlDock-2/actions/runs/46182831441). The tests passed on all six systems (Linux, Windows and macOS, each for x86-64 and ARM64 or Apple silicon).
+- The new GitHub check (formatting, go vet and all tests on Linux x64) passed on the pull request of this release and again on main after the merge.
+- The six files in this release were built by that GitHub workflow run (Go 1.27.4) from commit `c5c8406`, and each is listed with its checksum in `SHA256SUMS`. Building the same commit again on Linux ARM64 with Go 1.27.4, for all six systems, from a checkout without git tags (as the GitHub runner makes it) gives files that are byte-identical to the GitHub-built ones. From a clone that has the git tags the files differ, because Go then stamps a different version text into them.
+- The logo on the comparison PDF is covered by the automated tests; a real report has not been inspected by hand.
 
 ## Known limits
 
