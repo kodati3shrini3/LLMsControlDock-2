@@ -26,7 +26,7 @@ import ( // import lists the packages this file uses.
 var aboutTemplateText string
 
 // appVersion is the version of LLMsControlDock; it is raised by hand when a release is made.
-const appVersion = "0.34.0"
+const appVersion = "0.34.1"
 
 // appDeveloper is the name of the developer, shown on the About page.
 const appDeveloper = "Shrinivas Kodati"
@@ -96,6 +96,11 @@ var companyServices = []companyService{
 //
 //go:embed web/termgate-logo.png
 var companyLogo []byte
+
+// appLogo is the program's own wide logo (908 by 96 pixels, shown at 303 by 32 so it stays sharp), stored inside the executable so nothing is downloaded from another site.
+//
+//go:embed web/logo.png
+var appLogo []byte
 
 // readBuildInfo reads the facts the Go tool recorded in the program; a test replaces it.
 var readBuildInfo = debug.ReadBuildInfo
