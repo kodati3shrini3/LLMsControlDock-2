@@ -3214,3 +3214,43 @@ button.helpclose[hidden] {
   /* Really hidden, even though the circle sets its own display. */
   display: none;
 } /* end of rule */
+
+/* The plate behind the wide logo: always light, in both themes, because the word "Control" in the logo is dark navy. */
+.logoplate {
+  /* Only as big as the picture. */
+  display: inline-block;
+  /* A light plate in light and dark theme alike. */
+  background: #ffffff;
+  /* Softly rounded, like the boxes. */
+  border-radius: 0.6rem;
+  /* A little air around the logo. */
+  padding: 0.25rem 0.6rem;
+  /* The picture sits level inside, with no gap below it. */
+  line-height: 0;
+  /* Never wider than the window. */
+  max-width: 100%;
+} /* end of rule */
+
+/* The wide logo: it keeps its shape and shrinks in a narrow window. */
+.applogo {
+  /* The picture keeps its shape. */
+  height: auto;
+  /* Never wider than its plate. */
+  max-width: 100%;
+  /* No gap below a picture inside a line. */
+  vertical-align: top;
+} /* end of rule */
+
+/* The logo as the main heading: no extra space around it, and no heading margin. */
+.logoh1 {
+  /* The plate gives the air. */
+  margin: 0;
+  /* The line height of the heading must not add a gap. */
+  line-height: 0;
+} /* end of rule */
+
+/* The logo block above the heading on the About and Help pages. */
+.pagelogo {
+  /* A little space before the heading. */
+  margin-bottom: 0.9rem;
+} /* end of rule */
