@@ -1,0 +1,65 @@
+# Check the code on GitHub every time it changes: on every pull request and on every push to main it checks the formatting, runs Go's own checker and runs every test, on Linux x64 only (the cheapest system). It builds nothing for download and never publishes a release; the manual workflow "Build and test (manual, per system)" does the builds for all six systems.
+name: Check (every push to main and every pull request)
+
+# When it runs: a pull request (any branch), and a push to main (that is, after a merge). A push to any other branch does not start it by itself, so a branch with an open pull request is not checked twice.
+on:
+  # Any pull request.
+  pull_request:
+  # A push to main only.
+  push:
+    branches: [main]
+
+# The workflow may only read the repository; it has no secrets and no write rights.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request stops the older run, so no minutes are wasted on an outdated state.
+concurrency:
+  # One group for each pull request or branch.
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  # Stop the older run.
+  cancel-in-progress: true
+
+# The program uses no C code.
+env:
+  CGO_ENABLED: "0"
+  # The Go version used: the newest line that Go still supports (the same as the manual build workflow).
+  GO_VERSION: "1.27"
+
+jobs:
+  # One job, on the cheapest system.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # Get the code, without leaving the access token in the folder (same pinned version as the manual workflow).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Install Go (same pinned version as the manual workflow).
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      # Say which Go this run uses.
+      - name: Show the Go version
+        run: go version
+      # The code must be formatted the Go way: the list of unformatted files must be empty.
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "These files are not formatted (run gofmt -w on them):"; echo "$unformatted"; exit 1; fi
+      # Go's own checker for suspicious code.
+      - name: go vet
+        run: go vet ./...
+      # Run every test and list the failing ones in the summary of the run.
+      - name: go test
+        shell: bash
+        run: |
+          go test -count=1 ./... 2>&1 | tee test.log
+          status="${PIPESTATUS[0]}"
+          {
+            echo "### Tests on linux-amd64: exit code $status"
+            grep -E '^--- FAIL' test.log | sort -u || true
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

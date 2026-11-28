@@ -157,8 +157,8 @@ func pdfCheck(t *testing.T, data []byte) (bodies [][]pdfTextLine, footers [][]pd
 		// Stop the test.
 		t.Fatalf("page count %d does not match /Count", pages)
 	} // end of the count check
-	// Every object is one of the 5 fixed ones plus a page and a content object for each page.
-	if count != 1+5+2*pages {
+	// Every object is one of the 5 fixed ones, a page and a content object for each page, and the logo picture.
+	if count != 1+5+2*pages+1 {
 		// Stop the test.
 		t.Fatalf("%d entries for %d pages", count, pages)
 	} // end of the object count check

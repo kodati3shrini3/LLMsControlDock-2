@@ -477,6 +477,13 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 		// Send it.
 		w.Write(companyLogo)
 	}) // end of the logo route
+	// Route: a GET request for "/logo.png" sends the program's own wide logo.
+	mux.HandleFunc("GET /logo.png", func(w http.ResponseWriter, r *http.Request) {
+		// Tell the browser this is a PNG image.
+		w.Header().Set("Content-Type", "image/png")
+		// Send it.
+		w.Write(appLogo)
+	}) // end of the program logo route
 	// Wrap the router so every reply carries the safety headers.
 	return secureHeaders(mux)
 } // end of newWebHandler
