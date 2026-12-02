@@ -164,9 +164,9 @@ func TestLogoIsServedAsAValidSmallPNG(t *testing.T) {
 		t.Fatalf("the logo is not a valid PNG: %v", err)
 	} // end of the decode check
 	// The size the pages expect (twice the displayed size, so it stays sharp).
-	if b := img.Bounds(); b.Dx() != 178 || b.Dy() != 96 {
+	if b := img.Bounds(); b.Dx() != 288 || b.Dy() != 144 {
 		// Report the problem.
-		t.Errorf("logo is %dx%d, want 178x96", b.Dx(), b.Dy())
+		t.Errorf("logo is %dx%d, want 288x144", b.Dx(), b.Dy())
 	} // end of the size check
 	// A miniature must stay small.
 	if len(body) > 40*1024 {
@@ -187,14 +187,14 @@ func TestLogoAppearsInFooterAndAboutCard(t *testing.T) {
 	// The main page: the logo names the company for screen readers.
 	_, _, main := get(t, rig.h, http.MethodGet, "/")
 	// The tag.
-	if !strings.Contains(main, `<img class="brandlogo" src="/termgate-logo.png" width="89" height="48" alt="termGate Consulting logo">`) {
+	if !strings.Contains(main, `<img class="brandlogo" src="/termgate-logo.png" width="96" height="48" alt="termGate Consulting logo">`) {
 		// Report the problem.
 		t.Errorf("footer logo missing from the main page")
 	} // end of the main check
 	// The About page: the name is written beside it, so no alternative text.
 	_, _, about := get(t, rig.h, http.MethodGet, "/about")
 	// The tag.
-	if !strings.Contains(about, `<img class="brandlogo" src="/termgate-logo.png" width="89" height="48" alt="">`) {
+	if !strings.Contains(about, `<img class="brandlogo" src="/termgate-logo.png" width="96" height="48" alt="">`) {
 		// Report the problem.
 		t.Errorf("logo missing from the About card")
 	} // end of the about check
