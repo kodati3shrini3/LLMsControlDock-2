@@ -54,8 +54,11 @@ To update from an earlier release, follow "Update to a newer release" in the REA
 
 ## Verified so far
 
-- An automated suite of tests (including go vet) passes on Linux x86-64 for the final code of this release. The tests cover both pictures (size and weight), their place on the monitor, About and Help pages, the white plate, and both logos in the comparison PDF (the pixels, the place on the first page only, the right margin, and that the text starts under the strip).
-- One sample page of the comparison PDF was rendered and looked at by eye while this release was made: the LLMsControlDock logo at the left, the termGate Consulting logo at the right, the title under them. A full report with real test results has not been inspected by hand.
+- An automated suite of tests (including go vet) passes on Linux ARM64 (DGX Spark) and on Linux x86-64 for the final code of this release. The tests cover both pictures (size and weight), their place on the monitor, About and Help pages, the white plate, and both logos in the comparison PDF (the pixels, the place on the first page only, the right margin, and that the text starts under the strip).
+- The GitHub workflow (go vet, build, start-up check and automated tests on each of the six systems) completed successfully on the final code of this release, commit `6746986`: [run 46996496019](https://github.com/kodati3shrini3/LLMsControlDock-2/actions/runs/46996496019). The tests passed on all six systems (Linux, Windows and macOS, each for x86-64 and ARM64 or Apple silicon).
+- The GitHub check (formatting, go vet and all tests on Linux x64) passed on the pull request of this release and again on main after the merge.
+- The six files in this release were built by that workflow run from commit `6746986`. Each file matched the checksum file made by the build, and each is listed with its checksum in `SHA256SUMS`. A byte-for-byte rebuild comparison, as done for 0.34.1, was not repeated for this release.
+- The author looked at a build of this code by hand on Linux ARM64: the monitor, About and Help pages in the light and the dark theme, and a comparison PDF made from real saved tests, and reported them as fine. The first page of a PDF was also rendered and looked at during development: the LLMsControlDock logo at the left, the termGate Consulting logo at the right, the title under them.
 
 ## Known limits
 
