@@ -1,8 +1,8 @@
-<h1 align="center"><img src="docs/logo-readme.png" alt="LLMsControlDock" width="380"></h1>
+<h1 align="center"><img src="docs/logo-readme.png" alt="LLMsControlDock" width="418"></h1>
 
 A small program that watches an [Ollama](https://ollama.com) server and lets you control it from one web page: see which models are loaded, load and unload them, change their settings, test their speed and compare them. It runs on your own computer and needs nothing but Ollama and a web browser.
 
-> **Status: pre-release, version 0.34.1.** Early software, tested on two systems only. See "What is tested" below.
+> **Status: pre-release, version 0.34.2.** Early software, tested on two systems only. See "What is tested" below.
 
 ## What it does
 
@@ -91,3 +91,5 @@ Questions, bug reports and ideas are welcome as [issues](https://github.com/koda
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 Copyright 2026 termGate Consulting Limited. Developed by Shrinivas Kodati, termGate Consulting Limited, with Claude (Anthropic) as an assistant.
+
+<p align="center"><img src="docs/termgate-readme.png" alt="termGate Consulting logo" width="160"></p>
