@@ -26,7 +26,7 @@ import ( // import lists the packages this file uses.
 var aboutTemplateText string
 
 // appVersion is the version of LLMsControlDock; it is raised by hand when a release is made.
-const appVersion = "0.34.1"
+const appVersion = "0.34.2"
 
 // appDeveloper is the name of the developer, shown on the About page.
 const appDeveloper = "Shrinivas Kodati"
@@ -92,12 +92,12 @@ var companyServices = []companyService{
 	{"Clinical Terminology Training", "SNOMED CT fundamentals and implementation, LOINC mapping"},
 }
 
-// companyLogo is the company's logo, cropped and shrunk to 178 by 96 pixels (shown at 40 pixels high), stored inside the executable so nothing is downloaded from another site.
+// companyLogo is the company's logo, cropped and shrunk to 288 by 144 pixels (shown at 40 pixels high), stored inside the executable so nothing is downloaded from another site.
 //
 //go:embed web/termgate-logo.png
 var companyLogo []byte
 
-// appLogo is the program's own wide logo (908 by 96 pixels, shown at 303 by 32 so it stays sharp), stored inside the executable so nothing is downloaded from another site.
+// appLogo is the program's own wide logo (804 by 96 pixels, shown at 268 by 32 so it stays sharp), stored inside the executable so nothing is downloaded from another site.
 //
 //go:embed web/logo.png
 var appLogo []byte
