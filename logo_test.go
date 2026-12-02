@@ -32,10 +32,10 @@ func TestAppLogoIsServedAsAValidPNG(t *testing.T) {
 		// Stop the test.
 		t.Fatalf("the logo is not a valid PNG: %v", err)
 	} // end of the decode check
-	// The size the pages expect (three times the displayed size of 303 by 32, so it stays sharp).
-	if b := img.Bounds(); b.Dx() != 908 || b.Dy() != 96 {
+	// The size the pages expect (three times the displayed size of 268 by 32, so it stays sharp).
+	if b := img.Bounds(); b.Dx() != 804 || b.Dy() != 96 {
 		// Report the problem.
-		t.Errorf("logo is %dx%d, want 908x96", b.Dx(), b.Dy())
+		t.Errorf("logo is %dx%d, want 804x96", b.Dx(), b.Dy())
 	} // end of the size check
 	// The logo must stay light on the wire.
 	if len(body) > 60*1024 {
@@ -56,7 +56,7 @@ func TestAppLogoIsTheMainHeading(t *testing.T) {
 	// The main page.
 	_, _, main := get(t, rig.h, http.MethodGet, "/")
 	// The heading is the logo on its plate, and screen readers still hear the name.
-	want := `<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="303" height="32" alt="LLMsControlDock"></span></h1>`
+	want := `<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="268" height="32" alt="LLMsControlDock"></span></h1>`
 	// Look for it.
 	if !strings.Contains(main, want) {
 		// Report the problem.
@@ -95,7 +95,7 @@ func TestAppLogoSitsAboveTheHeadingOnAboutAndHelp(t *testing.T) {
 			continue
 		} // end of the status check
 		// The logo block: decoration, so its text alternative is empty.
-		logo := `<div class="pagelogo"><span class="logoplate"><img class="applogo" src="/logo.png" width="303" height="32" alt=""></span></div>`
+		logo := `<div class="pagelogo"><span class="logoplate"><img class="applogo" src="/logo.png" width="268" height="32" alt=""></span></div>`
 		// Where the logo block and the heading are.
 		i, j := strings.Index(body, logo), strings.Index(body, heading)
 		// Both must be there, the logo first.
