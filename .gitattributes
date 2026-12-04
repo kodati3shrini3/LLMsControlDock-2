@@ -14,3 +14,6 @@ LICENSE text eol=lf
 NOTICE text eol=lf
 # Pictures and the built program are binary: never changed.
 *.png binary
+
+# The step scripts (the history of how the program was built) do not count in GitHub's language statistics.
+scripts/** linguist-vendored
