@@ -302,6 +302,8 @@ var savedTemplateText string
 type savedPage struct {
 	// Theme and Size carry the person's display choices.
 	Theme, Size string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Token is the page token for the way back.
 	Token string
 	// Kind is "PDF" or "CSV".
@@ -350,7 +352,7 @@ func saveCopy(dir, name string, body []byte) (string, error) {
 // compareDownloadHandlers return the handlers of the two downloads; both run the same checks as the page and only read the saved figures.
 func compareDownloadHandlers(addr ollamaAddress, token string, store *perfStore) (http.HandlerFunc, http.HandlerFunc) {
 	// The "saved" page, read once.
-	savedTpl := template.Must(template.New("saved").Parse(savedTemplateText))
+	savedTpl := template.Must(template.New("saved").Funcs(i18nFuncs).Parse(savedTemplateText + langbarTemplateText))
 	// serve builds one download: the render function turns the page data into the file bytes.
 	serve := func(contentType, extension string, render func(comparePage, time.Time) []byte) http.HandlerFunc {
 		// The handler.
@@ -389,7 +391,11 @@ func compareDownloadHandlers(addr ollamaAddress, token string, store *perfStore)
 					// Show the "saved" page.
 					var buf bytes.Buffer
 					// Fill it.
-					err := savedTpl.Execute(&buf, savedPage{Theme: themeFromRequest(r), Size: sizeFromRequest(r), Token: token, Kind: strings.ToUpper(extension), Folder: dir, Name: name, Bytes: len(body), NoticeShort: noticeShort})
+					sp := savedPage{Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: token, Kind: strings.ToUpper(extension), Folder: dir, Name: name, Bytes: len(body), NoticeShort: noticeShort}
+					// The notice in the chosen language.
+					sp.localize()
+					// Run the template.
+					err := savedTpl.Execute(&buf, sp)
 					// A template error is a bug.
 					if err != nil {
 						// Log and send a plain error; the file is saved all the same.

@@ -216,6 +216,8 @@ type loadPage struct {
 	Detail string
 	// Theme is the saved theme choice, as on the main page.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token for the forms on this page.
@@ -259,17 +261,20 @@ func memoryFacts(u *url.URL, need int64) (avail, note, level string) {
 // loadHandlers builds the two handlers: the first shows the memory warning (it changes nothing), the second does the load.
 func loadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once; Must stops the program at start-up if the template is broken, which a test would catch first.
-	page := template.Must(template.New("load").Parse(loadTemplateText + tipsTemplateText))
+	page := template.Must(template.New("load").Funcs(i18nFuncs).Parse(loadTemplateText + tipsTemplateText + langbarTemplateText))
 	// The help bubble of the keep-alive heading never changes, so build it once.
 	keepTip := makeTip("tip-keep", "Keep-alive time")
 	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
 	show := func(w http.ResponseWriter, r *http.Request, status int, data loadPage) {
 		// Add what every version of the page needs.
 		data.Theme, data.Token, data.DefaultText = themeFromRequest(r), token, defaultKeepText
+		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
 		// The choices and the bubble for the keep-alive row.
 		data.KeepOptions, data.KeepTip = keepChoices, keepTip
+		// Translate what Go built, on a copy, just before the page is drawn.
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

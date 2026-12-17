@@ -51,7 +51,7 @@
       // Seconds left: the number the monitor wrote minus the time passed, rounded up so 0 appears only at the end.
       var left = Math.ceil(Number(el.getAttribute('data-seconds')) - elapsed);
       // Show the time, or say the unload time has arrived.
-      el.textContent = left > 0 ? words(left) : 'unloading now';
+      el.textContent = left > 0 ? words(left) : (el.getAttribute('data-zero') || 'unloading now');
       // Remember that a timer reached zero.
       if (left <= 0) {
         // Flag it.

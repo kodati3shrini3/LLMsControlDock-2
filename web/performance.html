@@ -9,7 +9,7 @@
 {{if .Rows}}
 <table class="settingtable perftable">
 {{/* The column headings. */}}
-<thead><tr><th scope="col">Indicator</th>{{range .Cols}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "pf.indicator"}}</th>{{range .Cols}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
 {{/* The body. */}}
 <tbody>
 {{/* One row for each indicator. */}}
@@ -28,10 +28,10 @@
 {{/* The table of what is saved, one line per model, with the year and the time zone in the dates. */}}
 {{define "impact"}}
 <table class="settingtable">
-<thead><tr><th>Model</th><th>Tests saved</th><th>First test</th><th>Latest test</th><th>Latest speed</th></tr></thead>
+<thead><tr><th>{{t $.Lang "pf.model"}}</th><th>{{t $.Lang "pf.tests_saved"}}</th><th>{{t $.Lang "pf.first_test"}}</th><th>{{t $.Lang "pf.latest_test"}}</th><th>{{t $.Lang "pf.latest_speed"}}</th></tr></thead>
 <tbody>
 {{range .Summaries}}
-<tr><td><code>{{.Model}}</code>{{if .This}} <span class="muted">(this model)</span>{{end}}</td><td>{{.Tests}}</td><td>{{.First}}</td><td>{{.Latest}}</td><td>{{.Speed}}</td></tr>
+<tr><td><code>{{.Model}}</code>{{if .This}} <span class="muted">{{t $.Lang "pf.this_model"}}</span>{{end}}</td><td>{{.Tests}}</td><td>{{.First}}</td><td>{{.Latest}}</td><td>{{.Speed}}</td></tr>
 {{end}}
 </tbody>
 </table>
@@ -39,7 +39,7 @@
 {{/* Before removal: whether a safety copy will be kept. */}}
 {{define "copyplan"}}
 {{if .CopyPlanBad}}
-<p class="warn" role="alert"><strong>⚠ No copy can be kept.</strong> {{.CopyPlan}}</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.no_copy_possible"}}</strong> {{.CopyPlan}}</p>
 {{else}}
 <p class="goodnote">{{.CopyPlan}}</p>
 {{end}}
@@ -47,9 +47,9 @@
 {{/* After removal: where the safety copy is, or why there is none. */}}
 {{define "copydone"}}
 {{if .CopyFile}}
-<p class="goodnote">A copy of the removed results was saved as <code>{{.CopyFile}}</code>.</p>
+<p class="goodnote">{{t $.Lang "pf.copy_saved"}} <code>{{.CopyFile}}</code>.</p>
 {{else if .CopyErr}}
-<p class="warn" role="alert"><strong>⚠ No copy was kept.</strong> {{.CopyErr}}</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.no_copy_kept"}}</strong> {{.CopyErr}}</p>
 {{end}}
 {{end}}
 {{/* The history table of one model. */}}
@@ -59,14 +59,14 @@
 <form method="post" action="/performance/clear">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-plain">Clear all saved results ({{.HistoryCount}})…</button>
+<button type="submit" class="btn-plain">{{t $.Lang "pf.clear_all"}} ({{.HistoryCount}})…</button>
 </form>
 {{end}}
 {{end}}
 {{define "perfhistory"}}
 {{/* Only when there are saved runs. */}}
 {{if .HistoryRows}}
-<h2>Saved tests of this model</h2>
+<h2>{{t $.Lang "pf.saved_tests"}}</h2>
 <table class="settingtable perftable">
 {{/* The headings. */}}
 <thead><tr>{{range .HistoryCols}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
@@ -82,7 +82,7 @@
 </table>
 {{/* No saved run. */}}
 {{else}}
-<p class="muted">No test of this model is saved yet.</p>
+<p class="muted">{{t $.Lang "pf.none_saved"}}</p>
 {{/* End of the check. */}}
 {{end}}
 {{/* Where the numbers are kept, and the button that clears them. */}}
@@ -90,14 +90,14 @@
 {{end}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
 {{/* Fit the page to the width of the screen on phones. */}}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{/* The title shown on the browser tab. */}}
-<title>Performance - LLMsControlDock</title>
+<title>{{t $.Lang "main.lg5"}} - LLMsControlDock</title>
 {{/* Our one stylesheet. */}}
 <link rel="stylesheet" href="/app.css">
 {{/* The waiting-message script, only on the start page. */}}
@@ -109,42 +109,43 @@
 {{/* A panel that holds the message. */}}
 <section class="panel">
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>Performance of <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "pf.h1"}} <code>{{.Model}}</code></h1>
 {{/* Version 1: the start page. */}}
 {{if eq .Kind "start"}}
 {{/* The caution, with a symbol and a bold lead, so colour is never the only signal. */}}
-<p class="warn" role="note"><strong>⚠ Caution: do not run this while the model is in use.</strong> The test makes the model {{if .Embedding}}work through a text{{else}}write text{{end}}. If a person or a program is using it, the test can slow their work down or wait in line behind it, and your numbers will come out too low. It can also use extra memory, and on a full machine Ollama may unload another model to make room. Run it when Ollama is idle.</p>
+<p class="warn" role="note"><strong>⚠ {{t $.Lang "pf.caution"}}</strong> {{t $.Lang "pf.caut1"}} {{if .Embedding}}{{t $.Lang "pf.caut_emb"}}{{else}}{{t $.Lang "pf.caut_gen"}}{{end}}. {{t $.Lang "pf.caut2"}}</p>
 {{/* A second warning when the machine looks busy right now. */}}
 {{if .BusyReason}}
-<p class="warn" role="alert"><strong>⚠ The machine looks busy right now:</strong> {{.BusyReason}}. The figures of a test would be unreliable.</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.busy_now"}}</strong> {{.BusyReason}}. {{t $.Lang "pf.busy_unreliable"}}</p>
 {{end}}
 {{/* What the test does. */}}
-<p>What the test does, in order:</p>
+<p>{{t $.Lang "pf.what_does"}}</p>
 <ol>
-<li>One warm-up request loads the model from disk. Its load time is reported as the cold figure.</li>
-<li>Three timed requests follow with the model in memory; each result is the median of the three.</li>
-<li>The monitor reads what Ollama reports about the loaded model, and what the machine looks like.</li>
-<li>The model is unloaded again, so memory is left as it was found.</li>
+<li>{{t $.Lang "pf.step1"}}</li>
+<li>{{t $.Lang "pf.step2"}}</li>
+<li>{{t $.Lang "pf.step3"}}</li>
+<li>{{t $.Lang "pf.step4"}}</li>
 </ol>
-<p class="muted">The test uses the same fixed prompt every time ({{if .Embedding}}an embedding model gets the same text{{else}}about 200 tokens; each answer is capped at 64 tokens{{end}}). Time needed: {{.Duration}}. Only numbers are saved, never any text.</p>
+<p class="muted">{{t $.Lang "pf.fixed1"}}{{if .Embedding}}{{t $.Lang "pf.fixed_emb"}}{{else}}{{t $.Lang "pf.fixed_gen"}}{{end}}{{t $.Lang "pf.fixed2"}} {{.Duration}}. {{t $.Lang "pf.fixed3"}}</p>
 {{/* The two choices side by side. */}}
 <div class="choices" id="choices">
 {{/* The Run form sends the model name and the page token to the second step. */}}
 <form id="perfform" method="post" action="/performance/run" data-loading>
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-load">Run the performance test</button>
+<button type="submit" class="btn-load">{{t $.Lang "pf.run"}}</button>
 </form>
 {{/* The Cancel link simply goes back; nothing was changed. */}}
-<a class="btn-plain" href="/">Back to the monitor</a>
+<a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a>
 </div>
 {{/* The waiting box: hidden at first; the script shows it when Run is pressed. */}}
 <div id="loading" role="status" aria-live="polite" hidden>
-<p><strong>Testing, please wait.</strong> Ollama is working on <code>{{.Model}}</code>. Time passed: <span class="elapsed">0 s</span></p>
+<p><strong>{{t $.Lang "pf.wait1"}}</strong> {{t $.Lang "pf.wait2"}} <code>{{.Model}}</code>. {{t $.Lang "pf.wait3"}} <span class="elapsed">0 s</span></p>
 <div class="bar" aria-hidden="true"><span class="barfill"></span></div>
-<p class="muted">The bar only shows that work is going on. It is not a percentage. Please do not close this page and do not use the model meanwhile.</p>
+<p class="muted">{{t $.Lang "pf.wait4"}}</p>
 </div>
 {{/* The saved tests. */}}
 {{template "perfhistory" .}}
@@ -154,13 +155,13 @@
 {{else if eq .Kind "result"}}
 {{/* The warnings. */}}
 {{if .BusyReason}}
-<p class="warn" role="alert"><strong>⚠ The machine looked busy before the test:</strong> {{.BusyReason}}. Treat these figures with care.</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.busy_before"}}</strong> {{.BusyReason}}. {{t $.Lang "pf.busy_care"}}</p>
 {{end}}
 {{if .LeftLoaded}}
-<p class="warn" role="alert"><strong>⚠ The model could not be unloaded again.</strong> It is still in memory; use the Unload button on the monitor page.</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.left1"}}</strong> {{t $.Lang "pf.left2"}}</p>
 {{end}}
 {{/* The way to the reading guide on the Help page, opened at the right topic. */}}
-<p><a class="btn-plain" href="/help?topic=read-performance#read-performance">How to read these results</a></p>
+<p><a class="btn-plain" href="/help?topic=read-performance#read-performance">{{t $.Lang "pf.how_read"}}</a></p>
 {{/* The four tables. */}}
 {{range .Groups}}{{template "perfgroup" .}}{{end}}
 {{/* The saved tests, with the clear button. */}}
@@ -171,116 +172,116 @@
 <form method="post" action="/performance">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-plain">Performance page of this model</button>
+<button type="submit" class="btn-plain">{{t $.Lang "pf.page_of"}}</button>
 </form>
-<a class="btn-plain" href="/">Back to the monitor</a>
+<a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a>
 </div>
 {{/* Version 3: the model is loaded, so no test. */}}
 {{else if eq .Kind "loaded"}}
-<p>This model is loaded now and may be in use, so the test is not run. Unload it first (or wait until nobody uses it), then run the test.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p>{{t $.Lang "pf.loaded"}}</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 4: not installed. */}}
 {{else if eq .Kind "notinstalled"}}
-<p>This model is not installed, so it cannot be tested.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p>{{t $.Lang "pf.notinst"}}</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 5: Ollama does not say what the model can do. */}}
 {{else if eq .Kind "unsupported"}}
-<p>Ollama does not report that this model can write text or make embeddings, so the test cannot judge its speed.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p>{{t $.Lang "pf.unsupp"}}</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 6: another test is running. */}}
 {{else if eq .Kind "running"}}
-<p><strong>Another performance test is running.</strong> Two tests at once would disturb each other's figures. Wait until it has finished, then try again.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><strong>{{t $.Lang "pf.running_h"}}</strong> {{t $.Lang "pf.running_t"}}</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 7: ask before clearing everything; it shows what would be lost. */}}
 {{else if eq .Kind "clearask"}}
 {{/* Nothing saved: nothing to remove. */}}
 {{if not .HistoryCount}}
-<p>There are no saved test results to remove.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p>{{t $.Lang "pf.none_to_remove"}}</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Something is saved. */}}
 {{else}}
 {{/* The loss, in a red box. */}}
-<div class="lossbox"><strong>⚠ You are about to permanently remove all {{.HistoryCount}} saved test results, for every model.</strong> It cannot be undone.</div>
+<div class="lossbox"><strong>⚠ {{tf $.Lang "pf.loss_all" .HistoryCount}}</strong> {{t $.Lang "pf.undone"}}</div>
 {{/* What exactly is saved. */}}
-<h2>What you lose</h2>
+<h2>{{t $.Lang "pf.lose"}}</h2>
 {{template "impact" .}}
 {{/* What stops working. */}}
-<h2>What stops working</h2>
+<h2>{{t $.Lang "pf.stops"}}</h2>
 <ul>
 {{if .CompareNow}}
-<li><strong>Compare tested models</strong> becomes empty (now: {{.CompareNow}} {{if eq .CompareNow 1}}model{{else}}models{{end}}) until each model is tested again.</li>
+<li><strong>{{t $.Lang "pf.cmp_name"}}</strong> {{if eq .CompareNow 1}}{{tf $.Lang "pf.cmp_one" .CompareNow}}{{else}}{{tf $.Lang "pf.cmp_many" .CompareNow}}{{end}}</li>
 {{end}}
-<li>Every model needs a new performance test, which loads it into memory again.</li>
+<li>{{t $.Lang "pf.again"}}</li>
 </ul>
 {{/* What is safe. */}}
-<p class="muted">Not affected: the models themselves, their settings, and the delete history.</p>
+<p class="muted">{{t $.Lang "pf.na_all"}}</p>
 {{/* Whether a copy is kept. */}}
 {{template "copyplan" .}}
 {{/* The choices: the safe one first, the destructive one last. */}}
 <div class="choices">
-<a class="btn-load" href="/">Cancel, keep them</a>
+<a class="btn-load" href="/">{{t $.Lang "pf.cancel_keep"}}</a>
 {{/* The smaller removal. */}}
 <form method="post" action="/performance/clear/model">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-{{if .RemoveCount}}<button type="submit" class="btn-plain">Remove only {{.Model}} ({{.RemoveCount}} {{if eq .RemoveCount 1}}result{{else}}results{{end}})</button>{{end}}
+{{if .RemoveCount}}<button type="submit" class="btn-plain">{{if eq .RemoveCount 1}}{{tf $.Lang "pf.remove_only_one" .Model .RemoveCount}}{{else}}{{tf $.Lang "pf.remove_only_many" .Model .RemoveCount}}{{end}}</button>{{end}}
 </form>
 {{/* The removal of everything. */}}
 <form method="post" action="/performance/clear/confirm">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-solid">Yes, remove all {{.HistoryCount}} results</button>
+<button type="submit" class="btn-solid">{{tf $.Lang "pf.yes_all" .HistoryCount}}</button>
 </form>
 </div>
 {{/* End of the saved check. */}}
 {{end}}
 {{/* Version 8: everything cleared. */}}
 {{else if eq .Kind "cleared"}}
-<p><strong>Done.</strong> All saved test results were removed.</p>
+<p><strong>{{t $.Lang "pf.done"}}</strong> {{t $.Lang "pf.all_removed"}}</p>
 {{template "copydone" .}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 7b: ask before clearing one model's results. */}}
 {{else if eq .Kind "clearoneask"}}
 {{/* The loss, in a red box. */}}
-<div class="lossbox"><strong>⚠ You are about to permanently remove the {{.RemoveCount}} saved test {{if eq .RemoveCount 1}}result{{else}}results{{end}} of <code>{{.Model}}</code>.</strong> It cannot be undone.{{if .OtherCount}} The {{.OtherCount}} {{if eq .OtherCount 1}}result{{else}}results{{end}} of other models stay.{{end}}</div>
+<div class="lossbox"><strong>⚠ {{if eq .RemoveCount 1}}{{tf $.Lang "pf.loss_one_one" .RemoveCount}}{{else}}{{tf $.Lang "pf.loss_one_many" .RemoveCount}}{{end}} <code>{{.Model}}</code> {{t $.Lang "pf.loss_one_end"}}</strong> {{t $.Lang "pf.undone"}}{{if .OtherCount}} {{if eq .OtherCount 1}}{{tf $.Lang "pf.other_one" .OtherCount}}{{else}}{{tf $.Lang "pf.other_many" .OtherCount}}{{end}}{{end}}</div>
 {{/* What exactly is saved for this model. */}}
-<h2>What you lose</h2>
+<h2>{{t $.Lang "pf.lose"}}</h2>
 {{template "impact" .}}
 {{/* What stops working. */}}
-<h2>What stops working</h2>
+<h2>{{t $.Lang "pf.stops"}}</h2>
 <ul>
 {{if .InCompare}}
-<li><code>{{.Model}}</code> leaves the list in <strong>Compare tested models</strong> until it is tested again.</li>
+<li><code>{{.Model}}</code> {{t $.Lang "pf.leaves1"}} <strong>{{t $.Lang "pf.cmp_name"}}</strong> {{t $.Lang "pf.leaves2"}}</li>
 {{end}}
-<li>Its saved test history shows empty until the model is tested again, which loads it into memory.</li>
+<li>{{t $.Lang "pf.hist_empty"}}</li>
 </ul>
 {{/* What is safe. */}}
-<p class="muted">Not affected: the model itself, its settings, the delete history and the results of other models.</p>
+<p class="muted">{{t $.Lang "pf.na_one"}}</p>
 {{/* Whether a copy is kept. */}}
 {{template "copyplan" .}}
 {{/* The choices: the safe one first. */}}
 <div class="choices">
-<a class="btn-load" href="/">Cancel, keep them</a>
+<a class="btn-load" href="/">{{t $.Lang "pf.cancel_keep"}}</a>
 <form method="post" action="/performance/clear/model/confirm">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-solid">Yes, remove these {{.RemoveCount}} {{if eq .RemoveCount 1}}result{{else}}results{{end}}</button>
+<button type="submit" class="btn-solid">{{if eq .RemoveCount 1}}{{tf $.Lang "pf.yes_these_one" .RemoveCount}}{{else}}{{tf $.Lang "pf.yes_these_many" .RemoveCount}}{{end}}</button>
 </form>
 </div>
 {{/* Version 8b: one model's results were removed. */}}
 {{else if eq .Kind "clearonedone"}}
-<p><strong>Done.</strong> The {{.RemoveCount}} saved test {{if eq .RemoveCount 1}}result{{else}}results{{end}} of <code>{{.Model}}</code> {{if eq .RemoveCount 1}}was{{else}}were{{end}} removed.</p>
+<p><strong>{{t $.Lang "pf.done"}}</strong> {{if eq .RemoveCount 1}}{{tf $.Lang "pf.done_one_a" .RemoveCount}}{{else}}{{tf $.Lang "pf.done_many_a" .RemoveCount}}{{end}} <code>{{.Model}}</code> {{if eq .RemoveCount 1}}{{t $.Lang "pf.done_one_b"}}{{else}}{{t $.Lang "pf.done_many_b"}}{{end}}</p>
 {{template "copydone" .}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 8c: nothing saved for this model. */}}
 {{else if eq .Kind "clearonenone"}}
-<p>There are no saved test results for <code>{{.Model}}</code>.</p>
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p>{{t $.Lang "pf.none_for"}} <code>{{.Model}}</code>.</p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 9: something went wrong. */}}
 {{else}}
-<p><strong>Could not do this.</strong> {{.Detail}}</p>
-{{if .LeftLoaded}}<p class="warn" role="alert"><strong>⚠ The model could not be unloaded again.</strong> It may still be in memory; use the Unload button on the monitor page.</p>{{end}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><strong>{{t $.Lang "pf.err"}}</strong> {{.Detail}}</p>
+{{if .LeftLoaded}}<p class="warn" role="alert"><strong>⚠ {{t $.Lang "pf.left1"}}</strong> {{t $.Lang "pf.left3"}}</p>{{end}}
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* End of the versions. */}}
 {{end}}
 {{/* End of the panel. */}}

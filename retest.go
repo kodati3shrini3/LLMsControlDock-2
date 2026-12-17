@@ -81,6 +81,8 @@ type retestJob struct {
 type retestPage struct {
 	// Theme is the colour scheme asked for in the address, or empty.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, or empty.
 	Size string
 	// Token is the page token for the forms.
@@ -89,6 +91,8 @@ type retestPage struct {
 	Kind string
 	// Title is the group title.
 	Title string
+	// TitleView is the title as shown on the page; the Title itself stays the English name of the group, because the form sends it back.
+	TitleView string
 	// Rows are the models.
 	Rows []retestRow
 	// WillCount is how many models will be tested.
@@ -282,7 +286,7 @@ func (j *retestJob) stopAsked() bool {
 // retestHandlers builds the four handlers of the group re-test: the confirmation page (changes nothing), the start, the progress page, and the request to stop after the current model.
 func retestHandlers(addr ollamaAddress, token string, store *perfStore) (ask, start, status, stop http.HandlerFunc) {
 	// Read the template once; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("retest").Parse(retestTemplateText))
+	page := template.Must(template.New("retest").Funcs(i18nFuncs).Parse(retestTemplateText + langbarTemplateText))
 	// The latest job, or nil when none was started since the monitor started.
 	var current *retestJob
 	// Protects the pointer above.
@@ -291,6 +295,9 @@ func retestHandlers(addr ollamaAddress, token string, store *perfStore) (ask, st
 	show := func(w http.ResponseWriter, r *http.Request, code int, p retestPage) {
 		// Add what every page needs.
 		p.Theme, p.Token, p.Size = themeFromRequest(r), token, sizeFromRequest(r)
+		p.Lang = langFromRequest(r)
+		// The shown texts in the chosen language, just before the page is drawn.
+		p.localize()
 		// The sitting limit of the comparison page, so the two pages never disagree.
 		p.SittingHours = cmpSameSittingHours
 		// Build the page.

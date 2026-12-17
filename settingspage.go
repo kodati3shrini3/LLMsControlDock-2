@@ -57,6 +57,8 @@ type settingsRow struct {
 type settingsPage struct {
 	// Theme and Size are the saved look choices.
 	Theme, Size string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Token proves the form comes from this page.
 	Token string
 	// Rows are the table lines.
@@ -265,7 +267,7 @@ func buildSettingsRows(cfg appSettings, addr ollamaAddress, run runInfo, typed s
 // settingsHandlers returns the page (GET) and the save (POST) handlers.
 func settingsHandlers(addr ollamaAddress, mon *monitor, token string) (http.HandlerFunc, http.HandlerFunc) {
 	// Parse the template once.
-	page := template.Must(template.New("settings").Parse(settingsTemplateText))
+	page := template.Must(template.New("settings").Funcs(i18nFuncs).Parse(settingsTemplateText + langbarTemplateText))
 	// The folder shown to the person.
 	folder := ""
 	// Only when a folder is in use.
@@ -300,10 +302,12 @@ func settingsHandlers(addr ollamaAddress, mon *monitor, token string) (http.Hand
 		// The note after a button; unknown keys show nothing.
 		iconNote := iconNoteFor(r.URL.Query().Get("icon"), mon.denv.goos)
 		// Everything the template needs.
-		data := settingsPage{IconAvailable: iconAvail, IconExists: iconExists, IconPath: iconPath, IconNote: iconNote, IconStale: iconStale && iconAvail, IconOld: iconOld, IconNew: iconNew, Theme: themeFromRequest(r), Size: sizeFromRequest(r), Token: token, Rows: rows, Problems: problems, Saved: saved, RestartNeeded: restart, Note: mon.store.noteText(), Folder: folder, DataFolder: dataFolder, StateFolder: stateFolder}
+		data := settingsPage{IconAvailable: iconAvail, IconExists: iconExists, IconPath: iconPath, IconNote: iconNote, IconStale: iconStale && iconAvail, IconOld: iconOld, IconNew: iconNew, Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: token, Rows: rows, Problems: problems, Saved: saved, RestartNeeded: restart, Note: mon.store.noteText(), Folder: folder, DataFolder: dataFolder, StateFolder: stateFolder}
 		// Build the page in memory first, so a template error gives a clean 500.
 		var buf bytes.Buffer
 		// Fill the template.
+		// Translate what was built in Go (English stays as it is).
+		data.localize()
 		if err := page.Execute(&buf, data); err != nil {
 			// Log the cause in the terminal.
 			log.Printf("settings page: %v", err)

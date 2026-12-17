@@ -1,7 +1,7 @@
 {{/* Page template: the comments in this file are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Use UTF-8 so the symbols in the status line display correctly. */}}
 <meta charset="utf-8">
@@ -24,11 +24,11 @@
 {{if .IconNote}}<p class="muted" role="status"><strong>{{.IconNote}}</strong></p>{{end}}
 {{/* The first-run question: only on a system with a desktop, and only until the person has answered. */}}
 {{if .DesktopBanner}}
-<section class="panel" role="region" aria-label="Desktop icon">
+<section class="panel" role="region" aria-label="{{t .Lang "main.desktop_aria"}}">
 {{/* The question. */}}
-<p class="iconquestion"><img class="appicon" src="/icon.png" width="40" height="40" alt=""> <strong>Create a desktop icon for LLMsControlDock?</strong></p>
+<p class="iconquestion"><img class="appicon" src="/icon.png" width="40" height="40" alt=""> <strong>{{t .Lang "main.desktop_q"}}</strong></p>
 {{/* What it does and where it goes. */}}
-<p class="muted">One click on it starts the monitor (if it is not running) and opens this page in your browser. It is created in <code>{{.DesktopDir}}</code> and points to <code>{{.DesktopExe}}</code>. {{.DesktopHint}} You can remove it later on the Settings page.</p>
+<p class="muted">{{t .Lang "main.desktop_p1"}} <code>{{.DesktopDir}}</code> {{t .Lang "main.desktop_p2"}} <code>{{.DesktopExe}}</code>. {{.DesktopHint}} {{t .Lang "main.desktop_p3"}}</p>
 {{/* The two answers: one small form with the page token. */}}
 <form method="post" action="/desktopicon">
 {{/* The page token proves the form comes from this page. */}}
@@ -36,7 +36,7 @@
 {{/* Tells the monitor to stay on this page afterwards. */}}
 <input type="hidden" name="from" value="home">
 {{/* The buttons. */}}
-<p><button type="submit" name="action" value="create" class="btn-plain">Yes, create it</button> <button type="submit" name="action" value="decline" class="btn-plain">No, don't ask again</button></p>
+<p><button type="submit" name="action" value="create" class="btn-plain">{{t .Lang "main.desktop_yes"}}</button> <button type="submit" name="action" value="decline" class="btn-plain">{{t .Lang "main.desktop_no"}}</button></p>
 {{/* End of the form. */}}
 </form>
 {{/* End of the question box. */}}
@@ -55,17 +55,17 @@
 {{/* End of the icon and heading. */}}
 </div>
 {{/* A quiet line under the title: who is behind the program, with a link that opens in a new window. */}}
-<p class="brandline">by <a href="{{.HeaderURL}}" target="_blank" rel="noopener noreferrer">{{.CompanyName}}<span class="sr-only"> (opens in a new window)</span></a> &middot; {{.CompanyAILine}}</p>
+<p class="brandline">{{t .Lang "head.by"}} <a href="{{.HeaderURL}}" target="_blank" rel="noopener noreferrer">{{.CompanyName}}<span class="sr-only"> (opens in a new window)</span></a> &middot; {{.CompanyAILine}}</p>
 {{/* Show which Ollama is being watched and which setting supplied the address; a password in it is already hidden. */}}
-<p class="muted">Watching Ollama at <code>{{.Address}}</code> (from {{.AddressSource}})</p>
+<p class="muted">{{t .Lang "head.watching_at"}} <code>{{.Address}}</code> {{tf .Lang "head.from_src" .AddressSource}}</p>
 {{/* Says whether the page updates by itself, and how fresh it is; the symbol and the words carry the meaning. */}}
-<p class="muted" id="watchline">{{if and (or .KeyOpen .NumbersOpen) (not .Paused)}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> Paused while the {{if .NumbersOpen}}numbers of the charts are{{else}}key to the symbols is{{end}} open. Page made at {{.UpdatedAt}}. Close {{if .NumbersOpen}}the numbers{{else}}the key{{end}} to carry on watching.{{else if .Paused}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> Paused: the page does not update by itself. Page made at {{.UpdatedAt}}.{{else}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg> Watching: the page updates itself every {{.RefreshSeconds}} seconds. Page made at {{.UpdatedAt}}.{{end}}</p>
+<p class="muted" id="watchline">{{if and (or .KeyOpen .NumbersOpen) (not .Paused)}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{if .NumbersOpen}}{{tf .Lang "head.watch.paused_numbers" .UpdatedAt}}{{else}}{{tf .Lang "head.watch.paused_key" .UpdatedAt}}{{end}}{{else if .Paused}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{tf .Lang "head.watch.paused" .UpdatedAt}}{{else}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg> {{tf .Lang "head.watch.watching" .RefreshSeconds .UpdatedAt}}{{end}}</p>
 {{/* End of the title block. */}}
 </div>
 {{/* The right side of the header: the monitor controls, then the theme switch. */}}
 <div class="headright">
 {{/* The monitor controls: pause or resume, refresh, and stop. */}}
-<div class="controls" role="group" aria-label="Monitor controls">
+<div class="controls" role="group" aria-label="{{t .Lang "head.controls_aria"}}">
 {{/* Pause or Resume: one small form that sends the page token and the wanted action. */}}
 <form method="post" action="/watch">
 {{/* The page token proves the form comes from this monitor. */}}
@@ -74,11 +74,11 @@
 <span class="tipbox">
 {{/* While watching the button pauses; while paused it resumes. */}}
 {{if .Paused}}
-<button type="submit" name="action" value="resume" class="btn-plain ctlbtn" aria-describedby="tipwatch"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg> Resume</button>
-<span class="tip tip-icon" role="tooltip" id="tipwatch">Make the page update itself every {{.RefreshSeconds}} seconds again</span>
+<button type="submit" name="action" value="resume" class="btn-plain ctlbtn" aria-describedby="tipwatch"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg> {{t .Lang "head.resume"}}</button>
+<span class="tip tip-icon" role="tooltip" id="tipwatch">{{tf .Lang "head.resume_tip" .RefreshSeconds}}</span>
 {{else}}
-<button type="submit" name="action" value="pause" class="btn-plain ctlbtn" aria-describedby="tipwatch"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> Pause</button>
-<span class="tip tip-icon" role="tooltip" id="tipwatch">Stop the page from updating by itself; it keeps showing what it shows now until you resume or refresh</span>
+<button type="submit" name="action" value="pause" class="btn-plain ctlbtn" aria-describedby="tipwatch"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{t .Lang "head.pause"}}</button>
+<span class="tip tip-icon" role="tooltip" id="tipwatch">{{t .Lang "head.pause_tip"}}</span>
 {{end}}
 {{/* End of the tip area. */}}
 </span>
@@ -86,13 +86,13 @@
 </form>
 {{/* Refresh: a plain link to the page, which asks Ollama once, right now. */}}
 <span class="tipbox">
-<a class="btn-plain ctlbtn" href="/" aria-describedby="tiprefresh"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5V5h-2.5"/></svg> Refresh</a>
-<span class="tip tip-icon" role="tooltip" id="tiprefresh">Check Ollama once, right now</span>
+<a class="btn-plain ctlbtn" href="/" aria-describedby="tiprefresh"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.5V5h-2.5"/></svg> {{t .Lang "head.refresh"}}</a>
+<span class="tip tip-icon" role="tooltip" id="tiprefresh">{{t .Lang "head.refresh_tip"}}</span>
 </span>
 {{/* Settings: a plain link to the Settings page; it changes nothing by itself. */}}
 <span class="tipbox">
-<a class="btn-plain ctlbtn" href="/settings" aria-describedby="tipsettings"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/></svg> Settings</a>
-<span class="tip tip-icon" role="tooltip" id="tipsettings">Settings: Ollama address, check interval, timeout, chart history, access from other machines</span>
+<a class="btn-plain ctlbtn" href="/settings" aria-describedby="tipsettings"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/></svg> {{t .Lang "head.settings"}}</a>
+<span class="tip tip-icon" role="tooltip" id="tipsettings">{{t .Lang "head.settings_tip"}}</span>
 </span>
 {{/* Stop: a small form that goes to the question page; nothing is stopped yet. */}}
 <form method="post" action="/stop">
@@ -100,15 +100,35 @@
 <input type="hidden" name="token" value="{{.Token}}">
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
-<button type="submit" class="unload ctlbtn" aria-describedby="tipstop"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg> Stop</button>
-<span class="tip tip-icon" role="tooltip" id="tipstop">Stop this LLMsControlDock monitor program (it asks first; Ollama and its models are not touched)</span>
+<button type="submit" class="unload ctlbtn" aria-describedby="tipstop"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg> {{t .Lang "head.stop"}}</button>
+<span class="tip tip-icon" role="tooltip" id="tipstop">{{t .Lang "head.stop_tip"}}</span>
 </span>
 {{/* End of the stop form. */}}
 </form>
 {{/* End of the controls. */}}
 </div>
-{{/* The two look switches are stacked: the text size on top, the theme below it. */}}
+{{/* The three switches are stacked: the language on top, then the text size, then the theme. */}}
 <div class="lookstack">
+{{/* The language switch: one small form with a flag button for each language; it sends the choice to the monitor, which saves it in a cookie. */}}
+<form class="langform" method="post" action="/language" role="group" aria-label="{{t .Lang "lang.label"}}">
+{{/* The page token proves the form comes from this page. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* The page to return to after the choice (the main page). */}}
+<input type="hidden" name="back" value="/">
+{{/* One flag button per language; the current one is marked for screen readers and drawn with a ring. */}}
+{{range langs}}
+{{/* The area that opens the help bubble. */}}
+<span class="tipbox">
+{{/* The button: the flag is decoration, the label carries the language name. */}}
+<button type="submit" name="lang" value="{{.Code}}" class="flagbtn{{if eq .Code $.Lang}} flagbtn-on{{end}}"{{if eq .Code $.Lang}} aria-current="true"{{end}} aria-label="{{t $.Lang "lang.label"}}: {{.Name}}{{if eq .Code $.Lang}} ({{t $.Lang "lang.current"}}){{end}}" aria-describedby="tiplang-{{.Code}}">{{flag .Code}}</button>
+{{/* The bubble. */}}
+<span class="tip tip-icon" role="tooltip" id="tiplang-{{.Code}}">{{t $.Lang "lang.label"}}: {{.Name}}</span>
+{{/* End of the flag box. */}}
+</span>
+{{/* End of the flag list. */}}
+{{end}}
+{{/* End of the language form. */}}
+</form>
 {{/* The text size form: it sends the choice to the monitor, which saves it in a cookie; Large is the browser's own size, Medium is 81 percent of it. */}}
 <form class="themeform" method="post" action="/textsize">
 {{/* The page token proves the form comes from this page. */}}
@@ -118,9 +138,9 @@
 {{/* Its own help bubble, which works from the keyboard as well as the mouse. */}}
 <span class="tipbox">
 {{/* The button sends the word auto, which deletes the cookie. */}}
-<button type="submit" name="size" value="auto" class="autobtn" aria-describedby="tipsizeauto" aria-label="Follow the browser's text size">Auto</button>
+<button type="submit" name="size" value="auto" class="autobtn" aria-describedby="tipsizeauto" aria-label="{{t .Lang "size.auto_aria"}}">{{t .Lang "size.auto"}}</button>
 {{/* The bubble. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsizeauto">Go back to your browser's own text size</span>
+<span class="tip tip-icon" role="tooltip" id="tipsizeauto">{{t .Lang "size.auto_tip"}}</span>
 {{/* End of the Auto box. */}}
 </span>
 {{/* End of the Auto button. */}}
@@ -128,17 +148,17 @@
 {{/* The label and the switch share one help bubble. */}}
 <span class="tipbox">
 {{/* A short label, "Text" (not "Aa", which the key box already uses for dotted headings); the bubble explains the two sizes. */}}
-<span class="sizelabel" aria-hidden="true">Text</span>
+<span class="sizelabel" aria-hidden="true">{{t .Lang "size.label"}}</span>
 {{/* Medium is saved: the knob shows M on the left; a click goes back to Large. */}}
 {{if eq .Size "medium"}}
-<button type="submit" name="size" value="large" class="switch" aria-describedby="tipsize" aria-label="Text size is Medium; switch to Large"><span class="knob knob-letter" aria-hidden="true">M</span></button>
+<button type="submit" name="size" value="large" class="switch" aria-describedby="tipsize" aria-label="{{t .Lang "size.medium_aria"}}"><span class="knob knob-letter" aria-hidden="true">M</span></button>
 {{/* The bubble for Medium. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsize">Text size: now Medium (M), 81% of your browser's text size. Click for Large (L), your browser's own size.</span>
+<span class="tip tip-icon" role="tooltip" id="tipsize">{{t .Lang "size.medium_tip"}}</span>
 {{/* Large is in use: the knob shows L on the right; a click goes to Medium. */}}
 {{else}}
-<button type="submit" name="size" value="medium" class="switch switch-right" aria-describedby="tipsize" aria-label="Text size is Large; switch to Medium"><span class="knob knob-letter" aria-hidden="true">L</span></button>
+<button type="submit" name="size" value="medium" class="switch switch-right" aria-describedby="tipsize" aria-label="{{t .Lang "size.large_aria"}}"><span class="knob knob-letter" aria-hidden="true">L</span></button>
 {{/* The bubble for Large. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsize">Text size: now Large (L), your browser's own text size. Click for Medium (M), 81% of it.</span>
+<span class="tip tip-icon" role="tooltip" id="tipsize">{{t .Lang "size.large_tip"}}</span>
 {{/* End of the size choice. */}}
 {{end}}
 {{/* End of the label and switch box. */}}
@@ -152,13 +172,13 @@
 {{/* A small Auto button, shown only after a theme was saved, to go back to following the computer's setting. */}}
 {{if .Theme}}
 {{/* The button sends the word system, which deletes the cookie. */}}
-<button type="submit" name="theme" value="system" class="autobtn" aria-label="Follow the computer's theme setting">Auto</button>
+<button type="submit" name="theme" value="system" class="autobtn" aria-label="{{t .Lang "theme.auto_aria"}}">{{t .Lang "size.auto"}}</button>
 {{/* End of the Auto button. */}}
 {{end}}
 {{/* The switch is two buttons that look like one slider; the stylesheet shows only the one that switches to the other theme. */}}
-<button type="submit" name="theme" value="dark" class="switch to-dark" aria-label="Switch to dark theme"><span class="knob" aria-hidden="true">☀</span></button>
+<button type="submit" name="theme" value="dark" class="switch to-dark" aria-label="{{t .Lang "theme.to_dark"}}"><span class="knob" aria-hidden="true">☀</span></button>
 {{/* The same switch seen from the dark theme: the knob sits on the right. */}}
-<button type="submit" name="theme" value="light" class="switch to-light" aria-label="Switch to light theme"><span class="knob" aria-hidden="true">☾</span></button>
+<button type="submit" name="theme" value="light" class="switch to-light" aria-label="{{t .Lang "theme.to_light"}}"><span class="knob" aria-hidden="true">☾</span></button>
 {{/* End of the theme form. */}}
 </form>
 {{/* End of the stacked switches. */}}
@@ -175,9 +195,9 @@
 <input type="hidden" name="token" value="{{.Token}}">
 {{/* Open: the button folds; folded: the button unfolds. */}}
 {{if .DetailsClosed}}
-<button type="submit" name="action" value="open" class="btn-plain detailsbtn" aria-expanded="false"><span aria-hidden="true">&#9656;</span> Monitoring details <span class="keyhint">(API health, Event log; click to show)</span></button>
+<button type="submit" name="action" value="open" class="btn-plain detailsbtn" aria-expanded="false"><span aria-hidden="true">&#9656;</span> {{tp .Lang "Monitoring details"}} <span class="keyhint">{{t .Lang "main.details_show_hint"}}</span></button>
 {{else}}
-<button type="submit" name="action" value="close" class="btn-plain detailsbtn" aria-expanded="true"><span aria-hidden="true">&#9662;</span> Monitoring details <span class="keyhint">(click to hide)</span></button>
+<button type="submit" name="action" value="close" class="btn-plain detailsbtn" aria-expanded="true"><span aria-hidden="true">&#9662;</span> {{tp .Lang "Monitoring details"}} <span class="keyhint">{{t .Lang "main.click_hide"}}</span></button>
 {{end}}
 </form>
 {{/* The help bubble of the twistie. */}}
@@ -186,21 +206,21 @@
 {{/* The two boxes are drawn only while the twistie is open. */}}
 {{if not .DetailsClosed}}
 {{/* The status panel; aria-live asks screen readers to announce changes. */}}
-<section class="panel" aria-label="API health" aria-live="polite">
+<section class="panel" aria-label="{{tp .Lang "API health"}}" aria-live="polite">
 {{/* The panel heading, with its help bubble; the bubble says that this is the Ollama status. */}}
 <h2 id="status-title"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.HealthTip.ID}}">{{.HealthTip.Title}}</span><span class="tip" role="tooltip" id="{{.HealthTip.ID}}">{{template "tip" .HealthTip}}</span></span></h2>
 {{/* Online: a tick, the word Online, the version and the reply time. */}}
 {{if .Online}}
 {{/* The class ok colours the line, but the tick and the word carry the meaning. */}}
-<p class="status ok"><span class="symbol" aria-hidden="true">✔</span> <strong>Online</strong> <span class="muted">version {{.Version}}, answered in {{.ElapsedMs}} ms</span></p>
+<p class="status ok"><span class="symbol" aria-hidden="true">✔</span> <strong>{{t .Lang "main.online"}}</strong> <span class="muted">{{tf .Lang "main.version_answered" .Version .ElapsedMs}}</span></p>
 {{/* Offline: a cross, the word Offline and the plain reason. */}}
 {{else}}
 {{/* The class bad colours the line, but the cross and the word carry the meaning. */}}
-<p class="status bad"><span class="symbol" aria-hidden="true">✖</span> <strong>Offline</strong> <span class="muted">{{.Reason}} ({{.ElapsedMs}} ms)</span></p>
+<p class="status bad"><span class="symbol" aria-hidden="true">✖</span> <strong>{{t .Lang "main.offline"}}</strong> <span class="muted">{{.Reason}} ({{.ElapsedMs}} ms)</span></p>
 {{/* End of the online check. */}}
 {{end}}
 {{/* The counters: failed checks in a row and in total, and the last successful check with its time zone; the warning sign and the words both show a problem. */}}
-<p class="muted healthline">{{if .Health.FailedRow}}<span class="symbol" aria-hidden="true">⚠</span> {{end}}Failed checks: <strong>{{.Health.FailedRow}}</strong> in a row, <strong>{{.Health.FailedTotal}}</strong> in total since this monitor started. Last successful check: <strong>{{.Health.LastOK}}</strong>.</p>
+<p class="muted healthline">{{if .Health.FailedRow}}<span class="symbol" aria-hidden="true">⚠</span> {{end}}{{t .Lang "main.failed_checks"}} <strong>{{.Health.FailedRow}}</strong> {{t .Lang "main.in_a_row"}} <strong>{{.Health.FailedTotal}}</strong> {{t .Lang "main.in_total"}} <strong>{{.Health.LastOK}}</strong>.</p>
 {{/* End of the status panel. */}}
 </section>
 {{/* The event log: what changed between two checks, newest first. */}}
@@ -208,12 +228,12 @@
 {{/* The heading with its help bubble. */}}
 <h2 id="events-title"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.EventsTip.ID}}">{{.EventsTip.Title}}</span><span class="tip" role="tooltip" id="{{.EventsTip.ID}}">{{template "tip" .EventsTip}}</span></span></h2>
 {{/* What the log is and is not. */}}
-<p class="muted">Changes seen between two checks, newest first. Kept in memory until the monitor stops. The monitor started at {{.Events.Started}}.{{if gt .Events.Total .Events.Shown}} Showing the newest {{.Events.Shown}} of {{.Events.Total}}.{{end}}</p>
+<p class="muted">{{tf .Lang "main.events_intro" .Events.Started}}{{if gt .Events.Total .Events.Shown}} {{tf .Lang "main.events_showing" .Events.Shown .Events.Total}}{{end}}</p>
 {{/* The lines. */}}
 {{if .Events.Rows}}
-<div class="scrollbox" tabindex="0" role="region" aria-label="Event log, scrolls sideways">
+<div class="scrollbox" tabindex="0" role="region" aria-label="{{t .Lang "main.events_aria"}}">
 <table class="models comparetable">
-<thead><tr><th scope="col">Time</th><th scope="col">What changed</th></tr></thead>
+<thead><tr><th scope="col">{{t .Lang "main.col_time"}}</th><th scope="col">{{t .Lang "main.col_changed"}}</th></tr></thead>
 <tbody>
 {{range .Events.Rows}}
 <tr><td>{{.Time}}</td><td><span class="symbol" aria-hidden="true">{{.Symbol}}</span> {{.Text}}</td></tr>
@@ -222,7 +242,7 @@
 </table>
 </div>
 {{else}}
-<p>Nothing seen yet.</p>
+<p>{{t .Lang "main.nothing_yet"}}</p>
 {{end}}
 </section>
 {{/* The charts: the state of Ollama and its answer time over the last 30 minutes, drawn as pictures with a text alternative. */}}
@@ -230,18 +250,18 @@
 {{/* The heading with its help bubble. */}}
 <h2 id="charts-title"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.ChartsTip.ID}}">{{.ChartsTip.Title}}</span><span class="tip" role="tooltip" id="{{.ChartsTip.ID}}">{{template "tip" .ChartsTip}}</span></span></h2>
 {{/* How the numbers are made. */}}
-<p class="muted">The last {{.Charts.WindowText}}, checked every {{.Charts.EverySeconds}} seconds {{if .Charts.Background}}in the background, also while this page is closed{{else}}each time this page loads{{end}}. Kept in memory until the monitor stops. Times are in the zone shown.</p>
+<p class="muted">{{tf .Lang "main.charts_head" .Charts.WindowText .Charts.EverySeconds}} {{if .Charts.Background}}{{t .Lang "main.charts_bg"}}{{else}}{{t .Lang "main.charts_load"}}{{end}}. {{t .Lang "main.charts_tail"}}</p>
 {{/* The summary; the warning sign and the words both show a failure. */}}
 <p class="chartsummary">{{if .Charts.HasFailure}}<span class="symbol" aria-hidden="true">⚠</span> {{end}}<strong>{{.Charts.Summary}}</strong></p>
 {{/* The state bar: one block per half minute. */}}
-<p class="chartlabel">State of Ollama</p>
+<p class="chartlabel">{{t .Lang "main.state_of_ollama"}}</p>
 <svg class="chartsvg" viewBox="0 0 {{.Charts.Width}} {{.Charts.CellHeight}}" role="img" aria-label="{{.Charts.StateAlt}}">
 <defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" class="hatchbg"/><line x1="0" y1="0" x2="0" y2="4" class="hatchline"/></pattern></defs>
 {{range .Charts.Cells}}<rect class="cell cell-{{.Class}}" x="{{.X}}" y="0" width="{{$.Charts.CellWidth}}" height="{{$.Charts.CellHeight}}"/>{{end}}
 </svg>
-<p class="muted chartlegend">Filled: Ollama answered. Hatched: a check failed. Empty: no check in that half minute.</p>
+<p class="muted chartlegend">{{t .Lang "main.chart_legend"}}</p>
 {{/* The answer-time chart. */}}
-<p class="chartlabel">Answer time</p>
+<p class="chartlabel">{{t .Lang "main.answer_time"}}</p>
 <svg class="chartsvg" viewBox="0 0 {{.Charts.Width}} {{.Charts.Height}}" aria-hidden="true">
 <line class="chartbase" x1="0" y1="{{.Charts.BaseY}}" x2="{{.Charts.Width}}" y2="{{.Charts.BaseY}}"/>
 {{range .Charts.Segments}}<polyline class="chartline" points="{{.}}"/>{{end}}
@@ -250,7 +270,7 @@
 <p class="chartaxis muted"><span>{{.Charts.StartLabel}}</span><span>{{.Charts.MidLabel}}</span><span>{{.Charts.EndLabel}}</span></p>
 <p class="muted">{{.Charts.AnswerAlt}}</p>
 {{/* The memory of the loaded models: one bar per model, relative to the largest, with its GPU share and unload time. */}}
-<p class="chartlabel">Memory of loaded models</p>
+<p class="chartlabel">{{t .Lang "main.memory_loaded"}}</p>
 {{if .Memory.Message}}
 <p>{{.Memory.Message}}</p>
 {{else}}
@@ -258,32 +278,32 @@
 {{range .Memory.Rows}}
 <li>
 <span class="memname"><strong>{{.Name}}</strong> {{.Size}}</span>
-<svg class="membarsvg" viewBox="0 0 {{$.Memory.BarWidth}} {{$.Memory.BarHeight}}" role="img" aria-label="{{.Name}}: {{.Size}}, {{.Percent}} percent of the largest loaded model"><rect class="memback" x="0.5" y="0.5" width="{{$.Memory.BarWidth}}" height="{{$.Memory.BarHeight}}"/><rect class="memfill" x="0" y="0" width="{{.Fill}}" height="{{$.Memory.BarHeight}}"/></svg>
+<svg class="membarsvg" viewBox="0 0 {{$.Memory.BarWidth}} {{$.Memory.BarHeight}}" role="img" aria-label="{{tf $.Lang "main.mem_aria" .Name .Size .Percent}}"><rect class="memback" x="0.5" y="0.5" width="{{$.Memory.BarWidth}}" height="{{$.Memory.BarHeight}}"/><rect class="memfill" x="0" y="0" width="{{.Fill}}" height="{{$.Memory.BarHeight}}"/></svg>
 <span class="muted">{{.Where}}; {{.Timer}}.</span>
 </li>
 {{end}}
 </ul>
-<p class="muted">Together {{.Memory.Total}}. Each bar compares a model with the largest loaded model; Ollama does not report how much memory the machine has, so no total is drawn. Times left are as of {{.UpdatedAt}}; the table below counts live.</p>
+<p class="muted">{{tf .Lang "main.memory_note" .Memory.Total .UpdatedAt}}</p>
 {{end}}
 {{/* The twistie for the numbers: a link, so the choice needs no script; the page pauses while it is open. */}}
 {{if .Charts.NumbersOpen}}
-<p class="keytoggle" id="numbers"><a href="/#numbers"><span aria-hidden="true">&#9662;</span> The numbers <span class="keyhint">(click to hide)</span></a></p>
+<p class="keytoggle" id="numbers"><a href="/#numbers"><span aria-hidden="true">&#9662;</span> {{t .Lang "main.numbers"}} <span class="keyhint">{{t .Lang "main.click_hide"}}</span></a></p>
 {{if .Charts.Rows}}
-<div class="scrollbox" tabindex="0" role="region" aria-label="The newest checks, scrolls sideways">
+<div class="scrollbox" tabindex="0" role="region" aria-label="{{t .Lang "main.numbers_aria"}}">
 <table class="models comparetable">
-<thead><tr><th scope="col">Time</th><th scope="col">State</th><th scope="col">Answer time</th></tr></thead>
+<thead><tr><th scope="col">{{t .Lang "main.col_time"}}</th><th scope="col">{{t .Lang "main.col_state"}}</th><th scope="col">{{t .Lang "main.answer_time"}}</th></tr></thead>
 <tbody>
 {{range .Charts.Rows}}
-<tr><td>{{.Time}}</td><td>{{if .Online}}<span class="symbol" aria-hidden="true">✔</span> Answered{{else}}<span class="symbol" aria-hidden="true">✖</span> Failed{{end}}</td><td>{{.Answer}}</td></tr>
+<tr><td>{{.Time}}</td><td>{{if .Online}}<span class="symbol" aria-hidden="true">✔</span> {{t $.Lang "main.answered"}}{{else}}<span class="symbol" aria-hidden="true">✖</span> {{t $.Lang "main.failed"}}{{end}}</td><td>{{.Answer}}</td></tr>
 {{end}}
 </tbody>
 </table>
 </div>
 {{else}}
-<p>No checks yet.</p>
+<p>{{t .Lang "main.no_checks"}}</p>
 {{end}}
 {{else}}
-<p class="keytoggle" id="numbers"><a href="/?numbers=open#numbers"><span aria-hidden="true">&#9656;</span> The numbers <span class="keyhint">(click to show the newest checks)</span></a></p>
+<p class="keytoggle" id="numbers"><a href="/?numbers=open#numbers"><span aria-hidden="true">&#9656;</span> {{t .Lang "main.numbers"}} <span class="keyhint">{{t .Lang "main.numbers_show"}}</span></a></p>
 {{end}}
 </section>
 {{/* End of the folded part. */}}
@@ -293,7 +313,7 @@
 {{/* The panel heading, with the number of models when known. */}}
 {{/* The heading row: the heading on the left and, when there is a table, the compare button on the right. */}}
 <div class="panelhead">
-<h2 id="installed-title">Installed models{{if .HasTable}} ({{.Table.Total}}){{end}}</h2>
+<h2 id="installed-title">{{tp .Lang "Installed models"}}{{if .HasTable}} ({{.Table.Total}}){{end}}</h2>
 {{/* The buttons at the right of the heading: Find LLM always, then Compare tested models when there is a table. */}}
 <div class="panelactions">
 {{/* Find LLM: a small GET form with the same size and look as the compare button; it only opens the Find LLM page, which asks nothing from the internet until its own button is pressed. */}}
@@ -303,9 +323,9 @@
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the words. */}}
-<button type="submit" class="btn-plain comparebtn" aria-describedby="tipfindllm"><svg class="ico ico-big ico-find" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg> Find LLM</button>
+<button type="submit" class="btn-plain comparebtn" aria-describedby="tipfindllm"><svg class="ico ico-big ico-find" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg> {{t .Lang "main.find_llm"}}</button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipfindllm">Find LLM: lists only models that Ollama supports and can install; installs nothing</span>
+<span class="tip tip-icon" role="tooltip" id="tipfindllm">{{t .Lang "main.find_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the Find LLM form. */}}
@@ -322,9 +342,9 @@
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the words. */}}
-<button type="submit" class="btn-plain comparebtn" aria-describedby="tipcompare"><svg class="ico ico-big ico-compare" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M4 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/><path d="M20 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/></svg> Compare tested models ({{.CompareCount}})</button>
+<button type="submit" class="btn-plain comparebtn" aria-describedby="tipcompare"><svg class="ico ico-big ico-compare" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M4 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/><path d="M20 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/></svg> {{tf .Lang "main.compare" .CompareCount}}</button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipcompare">Compare models that have already been through a performance test</span>
+<span class="tip tip-icon" role="tooltip" id="tipcompare">{{t .Lang "main.compare_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the compare form. */}}
@@ -338,15 +358,15 @@
 {{/* Case 1: Ollama answered but the lists could not be read; say why in plain words. */}}
 {{if .TableError}}
 {{/* The cross and the word carry the meaning, the colour only supports it. */}}
-<p class="status bad"><span class="symbol" aria-hidden="true">✖</span> <strong>Could not read the model lists</strong> <span class="muted">{{.TableError}}</span></p>
+<p class="status bad"><span class="symbol" aria-hidden="true">✖</span> <strong>{{t .Lang "main.table_error"}}</strong> <span class="muted">{{.TableError}}</span></p>
 {{/* Case 2: no table because Ollama did not answer; the status panel above has the reason. */}}
 {{else if not .HasTable}}
 {{/* A plain note. */}}
-<p class="muted">The model tables appear when Ollama answers.</p>
+<p class="muted">{{t .Lang "main.table_wait"}}</p>
 {{/* Case 3: Ollama answered and has no models. */}}
 {{else if not .Table.Groups}}
 {{/* A plain note. */}}
-<p class="muted">No models are installed.</p>
+<p class="muted">{{t .Lang "main.no_models"}}</p>
 {{/* Case 4: the table itself. */}}
 {{else}}
 {{/* A hint above the table so people know the dotted headings have help. */}}
@@ -355,28 +375,28 @@
 {{/* One row: the twistie at the left end, the tags help at the right end; both are drawn whether the key is open or closed. */}}
 <div class="keyrow">
 {{if .KeyOpen}}
-<p class="keytoggle" id="key"><a href="/#key"><span aria-hidden="true">&#9662;</span> Key to the symbols <span class="keyhint">(click to hide)</span></a></p>
+<p class="keytoggle" id="key"><a href="/#key"><span aria-hidden="true">&#9662;</span> {{tp .Lang "Key to the symbols"}} <span class="keyhint">{{t .Lang "main.click_hide"}}</span></a></p>
 {{else}}
-<p class="keytoggle" id="key"><a href="/?key=open#key"><span aria-hidden="true">&#9656;</span> Key to the symbols <span class="keyhint">(click to show)</span></a></p>
+<p class="keytoggle" id="key"><a href="/?key=open#key"><span aria-hidden="true">&#9656;</span> {{tp .Lang "Key to the symbols"}} <span class="keyhint">{{t .Lang "main.click_show"}}</span></a></p>
 {{end}}
 {{/* The help line for the tags under the model names (always shown, at the right end of the row). */}}
-<p class="muted groupedhelp">Tags under each name: <span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Table.GroupedTip.ID}}">How models are grouped</span><span class="tip" role="tooltip" id="{{.Table.GroupedTip.ID}}">{{template "tip" .Table.GroupedTip}}</span></span></p>
+<p class="muted groupedhelp">{{t .Lang "main.tags_under"}} <span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Table.GroupedTip.ID}}">{{tp .Lang "How models are grouped"}}</span><span class="tip" role="tooltip" id="{{.Table.GroupedTip.ID}}">{{template "tip" .Table.GroupedTip}}</span></span></p>
 </div>
 {{/* The key itself, drawn only while it is open. */}}
 {{if .KeyOpen}}
-<ul class="legend muted" aria-label="How to read this table">
-<li><span class="sym"><span class="dotsample">Aa</span></span><span><strong>Dotted headings</strong>: point at one, or press Tab, to see what it means</span></li>
-<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></svg></span><span><strong>Sideways scroll</strong>: the table scrolls sideways</span></li>
-<li><span class="sym"><svg class="ico sym-file" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></span><span><strong>Modelfile</strong>: shows a model&#39;s Modelfile, read-only</span></li>
-<li><span class="sym"><svg class="ico sym-params" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>Inference parameters</strong>: view and modify them; only for models that are not loaded</span></li>
-<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span><span><strong>Performance</strong>: before a model name; only for models that are not loaded</span></li>
-<li><span class="sym"><svg class="ico sym-delete" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span><span><strong>Delete</strong>: removes a model from this computer; asks first</span></li>
-<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span><strong>Restore</strong>: on a greyed, deleted row; how to download it again, and the parameters it had</span></li>
-<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M4 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/><path d="M20 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/></svg></span><span><strong>Compare tested models</strong>: the button at the top right of this panel</span></li>
+<ul class="legend muted" aria-label="{{t .Lang "main.legend_aria"}}">
+<li><span class="sym"><span class="dotsample">Aa</span></span><span><strong>{{t .Lang "main.lg1"}}</strong>{{t .Lang "main.lg1t"}}</span></li>
+<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></svg></span><span><strong>{{t .Lang "main.lg2"}}</strong>{{t .Lang "main.lg2t"}}</span></li>
+<li><span class="sym"><svg class="ico sym-file" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></span><span><strong>{{t .Lang "main.lg3"}}</strong>{{t .Lang "main.lg3t"}}</span></li>
+<li><span class="sym"><svg class="ico sym-params" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg></span><span><strong>{{t .Lang "main.lg4"}}</strong>{{t .Lang "main.lg4t"}}</span></li>
+<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span><span><strong>{{t .Lang "main.lg5"}}</strong>{{t .Lang "main.lg5t"}}</span></li>
+<li><span class="sym"><svg class="ico sym-delete" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></span><span><strong>{{t .Lang "main.lg6"}}</strong>{{t .Lang "main.lg6t"}}</span></li>
+<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></span><span><strong>{{t .Lang "main.lg7"}}</strong>{{t .Lang "main.lg7t"}}</span></li>
+<li><span class="sym"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M7 21h10"/><path d="M4 7h16"/><path d="M4 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/><path d="M20 7l-2.5 7a3.5 3.5 0 0 0 5 0z"/></svg></span><span><strong>{{t .Lang "main.lg8"}}</strong>{{t .Lang "main.lg8t"}}</span></li>
 </ul>
 {{end}}
 {{/* The scroll box: it can be reached with Tab, so keyboard users can scroll the table sideways. */}}
-<div class="scrollbox" tabindex="0" role="region" aria-label="Installed models table, scrolls sideways">
+<div class="scrollbox" tabindex="0" role="region" aria-label="{{t .Lang "main.table_aria"}}">
 {{/* The table. */}}
 <table class="models">
 {{/* The header row. */}}
@@ -443,9 +463,9 @@
 {{/* The area that opens the tip: pointing at the icon or reaching it with Tab shows what it is for. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the label and the tip instead. */}}
-<button type="submit" class="gear" aria-label="Performance of {{.Name}}" aria-describedby="tipperf-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
+<button type="submit" class="gear" aria-label="{{tf $.Lang "main.perf_aria" .Name}}" aria-describedby="tipperf-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipperf-{{.Name}}">Performance: see how fast this model runs on this machine</span>
+<span class="tip tip-icon" role="tooltip" id="tipperf-{{.Name}}">{{t $.Lang "main.perf_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the form. */}}
@@ -461,9 +481,9 @@
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the label and the tip instead. */}}
-<button type="submit" class="gear gear-delete" aria-label="Delete {{.Name}}" aria-describedby="tipdel-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+<button type="submit" class="gear gear-delete" aria-label="{{tf $.Lang "main.del_aria" .Name}}" aria-describedby="tipdel-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipdel-{{.Name}}">Delete this model from this computer (it asks first)</span>
+<span class="tip tip-icon" role="tooltip" id="tipdel-{{.Name}}">{{t $.Lang "main.del_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the form. */}}
@@ -486,9 +506,9 @@
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the label and the tip instead. */}}
-<button type="submit" class="gear gear-file" aria-label="Modelfile of {{.Name}}" aria-describedby="tipfile-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></button>
+<button type="submit" class="gear gear-file" aria-label="{{tf $.Lang "main.file_aria" .Name}}" aria-describedby="tipfile-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg></button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipfile-{{.Name}}">Show the model's Modelfile (read-only)</span>
+<span class="tip tip-icon" role="tooltip" id="tipfile-{{.Name}}">{{t $.Lang "main.file_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the form. */}}
@@ -503,9 +523,9 @@
 {{/* The area that opens the tip: pointing at the gear or reaching it with Tab shows what it is for. */}}
 <span class="tipbox">
 {{/* The button: the symbol is hidden from screen readers, which read the label and the tip instead. */}}
-<button type="submit" class="gear gear-params" aria-label="Inference parameters of {{.Name}}" aria-describedby="tipgear-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg></button>
+<button type="submit" class="gear gear-params" aria-label="{{tf $.Lang "main.gear_aria" .Name}}" aria-describedby="tipgear-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></svg></button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tipgear-{{.Name}}">View and modify the model's Inference parameters</span>
+<span class="tip tip-icon" role="tooltip" id="tipgear-{{.Name}}">{{t $.Lang "main.gear_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the form. */}}
@@ -524,7 +544,7 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Name}}">
 {{/* The button: the symbol is hidden from screen readers, which read the label instead. */}}
-<button type="submit" class="unload" aria-label="Unload {{.Name}}"><span aria-hidden="true">⏏</span> Unload</button>
+<button type="submit" class="unload" aria-label="{{tf $.Lang "main.unload_aria" .Name}}"><span aria-hidden="true">⏏</span> {{t $.Lang "main.unload"}}</button>
 {{/* End of the form. */}}
 </form>
 {{else}}
@@ -535,7 +555,7 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Name}}">
 {{/* The button: the symbol is hidden from screen readers, which read the label instead. */}}
-<button type="submit" class="load" aria-label="Load {{.Name}}"><span aria-hidden="true">▶</span> Load</button>
+<button type="submit" class="load" aria-label="{{tf $.Lang "main.load_aria" .Name}}"><span aria-hidden="true">▶</span> {{t $.Lang "main.load"}}</button>
 {{/* End of the form. */}}
 </form>
 {{/* End of the loaded check. */}}
@@ -543,7 +563,7 @@
 {{/* Only a loaded model gets the unload timer; it sits on its own line under the state words, so it takes no extra width. */}}
 {{if .Loaded}}
 {{/* The timer line; the stylesheet draws the square brackets and the italics. */}}
-<span class="timerline"><span class="timer{{if .TimerSeconds}} countdown{{end}}"{{if .TimerSeconds}} data-seconds="{{.TimerSeconds}}"{{end}}{{if .TimerExpired}} data-expired="1"{{end}} role="timer" aria-label="Time until Ollama unloads {{.Name}}">{{.Timer}}</span></span>
+<span class="timerline"><span class="timer{{if .TimerSeconds}} countdown{{end}}"{{if .TimerSeconds}} data-seconds="{{.TimerSeconds}}"{{end}} data-zero="{{t $.Lang "common.unloading_now"}}"{{if .TimerExpired}} data-expired="1"{{end}} role="timer" aria-label="{{tf $.Lang "main.timer_aria" .Name}}">{{.Timer}}</span></span>
 {{/* End of the timer line. */}}
 {{end}}
 </td>
@@ -562,7 +582,7 @@
 {{/* Models this monitor deleted and that are still gone: greyed rows with a Restore icon in the place of the delete icon. */}}
 {{if .Table.Deleted}}
 <tr class="grouprow">{{/* start of the heading row. */}}
-<th scope="colgroup" colspan="10"><strong>Deleted models</strong> <span class="muted">({{len .Table.Deleted}})</span></th>
+<th scope="colgroup" colspan="10"><strong>{{t .Lang "main.deleted_models"}}</strong> <span class="muted">({{len .Table.Deleted}})</span></th>
 </tr>{{/* end of the heading row. */}}
 {{range .Table.Deleted}}
 {{/* A greyed row; it has no data-model, so the refresh script ignores it. */}}
@@ -579,9 +599,9 @@
 {{/* The area that opens the tip. */}}
 <span class="tipbox">
 {{/* The button. */}}
-<button type="submit" class="gear gear-restore" aria-label="Restore {{.Name}}" aria-describedby="tiprestore-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></button>
+<button type="submit" class="gear gear-restore" aria-label="{{tf $.Lang "main.restore_aria" .Name}}" aria-describedby="tiprestore-{{.Name}}"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4l3 2"/></svg></button>
 {{/* The tip. */}}
-<span class="tip tip-icon" role="tooltip" id="tiprestore-{{.Name}}">Restore: how to download this model again, and the parameters it had</span>
+<span class="tip tip-icon" role="tooltip" id="tiprestore-{{.Name}}">{{t $.Lang "main.restore_tip"}}</span>
 {{/* End of the tip area. */}}
 </span>
 {{/* End of the form. */}}
@@ -589,9 +609,9 @@
 {{/* End of the icon column. */}}
 </span>
 {{/* The name is struck through; the line under it says when and how big. */}}
-<s>{{.Name}}</s>{{if .Tags}}{{template "tags" .Tags}}{{else}}<br>{{end}}<span class="muted ghostnote">deleted {{.WhenText}}, {{.SizeText}}{{if not .Tags}}; no tags were saved for it{{end}}</span></th>
+<s>{{.Name}}</s>{{if .Tags}}{{template "tags" .Tags}}{{else}}<br>{{end}}<span class="muted ghostnote">{{tf $.Lang "main.deleted_note" .WhenText .SizeText}}{{if not .Tags}}{{t $.Lang "main.no_tags_saved"}}{{end}}</span></th>
 {{/* One wide cell for the rest of the row. */}}
-<td colspan="9" class="muted">Deleted. Restore downloads it again.</td>
+<td colspan="9" class="muted">{{t $.Lang "main.deleted_row"}}</td>
 </tr>{{/* end of the greyed row. */}}
 {{end}}
 {{end}}
@@ -608,11 +628,11 @@
 {{/* End of the main content. */}}
 </main>
 {{/* The footer bar: the company logo (a link to the company website), its tagline, and the ways to the System check and the About page. */}}
-<footer class="brandbar" aria-label="About this program and its developer">
+<footer class="brandbar" aria-label="{{t .Lang "main.footer_aria"}}">
 {{/* The logo and the words on the left; the logo carries the company name for screen readers. */}}
 <div class="brandwho">
 {{/* The miniature logo, served from this program; it is also the link to the company website, in a new window with no link back and no referrer. */}}
-<span class="tipbox"><a class="brandlogolink" href="{{.FooterURL}}" target="_blank" rel="noopener noreferrer" aria-describedby="tiplogo"><img class="brandlogo" src="/termgate-logo.png" width="96" height="48" alt="termGate Consulting logo"><span class="sr-only"> (opens termgate.com in a new window)</span></a><span class="tip tip-icon" role="tooltip" id="tiplogo">Visit termgate.com (opens in a new window)</span></span>
+<span class="tipbox"><a class="brandlogolink" href="{{.FooterURL}}" target="_blank" rel="noopener noreferrer" aria-describedby="tiplogo"><img class="brandlogo" src="/termgate-logo.png" width="96" height="48" alt="{{t .Lang "main.logo_alt"}}"><span class="sr-only">{{t .Lang "main.logo_sr"}}</span></a><span class="tip tip-icon" role="tooltip" id="tiplogo">{{t .Lang "main.logo_tip"}}</span></span>
 {{/* The tagline and the AI line. */}}
 <span>{{.CompanyTagline}} {{.CompanyAILine}}</span>
 {{/* End of the words. */}}
@@ -620,11 +640,11 @@
 {{/* The buttons on the right. */}}
 <div class="brandbtns">
 {{/* The System check page: what this computer offers for Ollama. */}}
-<a class="brandbtn" href="/systemcheck">System check</a>
+<a class="brandbtn" href="/systemcheck">{{t .Lang "main.syscheck"}}</a>
 {{/* The Help page: swimlane diagrams of the tasks. */}}
-<a class="brandbtn" href="/help">Help</a>
+<a class="brandbtn" href="/help">{{t .Lang "main.help"}}</a>
 {{/* The About page of this program. */}}
-<a class="brandbtn" href="/about">About this program</a>
+<a class="brandbtn" href="/about">{{t .Lang "main.about"}}</a>
 {{/* End of the buttons. */}}
 </div>
 {{/* End of the footer bar. */}}
@@ -640,13 +660,13 @@
 {{/* What the heading means. */}}
 <span class="tip-part">{{.Plain}}</span>
 {{/* A real example. */}}
-<span class="tip-part"><strong>Example:</strong> {{.Example}}</span>
+<span class="tip-part"><strong>{{or .LblExample "Example:"}}</strong> {{.Example}}</span>
 {{/* What it helps you decide. */}}
-<span class="tip-part"><strong>Helps you decide:</strong> {{.Decide}}</span>
+<span class="tip-part"><strong>{{or .LblDecide "Helps you decide:"}}</strong> {{.Decide}}</span>
 {{/* Task names, only for categories. */}}
 {{if .AlsoKnown}}
 {{/* The common names. */}}
-<span class="tip-part"><strong>Also known as:</strong> {{.AlsoKnown}}</span>
+<span class="tip-part"><strong>{{or .LblAlso "Also known as:"}}</strong> {{.AlsoKnown}}</span>
 {{/* End of the task-name check. */}}
 {{end}}
 {{/* End of the bubble content. */}}

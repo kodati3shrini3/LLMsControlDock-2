@@ -109,6 +109,8 @@ var readBuildInfo = debug.ReadBuildInfo
 type aboutPage struct {
 	// Theme is the saved colour theme, or empty to follow the system.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, or empty for the browser's own size.
 	Size string
 	// Version is appVersion.
@@ -207,7 +209,7 @@ func revisionFromBuild() (string, bool, string) {
 // aboutHandler builds the handler of the read-only About page; it changes nothing and needs no token.
 func aboutHandler(token string) http.HandlerFunc {
 	// Read the template once; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("about").Parse(aboutTemplateText))
+	page := template.Must(template.New("about").Funcs(i18nFuncs).Parse(aboutTemplateText + langbarTemplateText))
 	// The handler itself.
 	return func(w http.ResponseWriter, r *http.Request) {
 		// The recorded build facts.
@@ -215,7 +217,7 @@ func aboutHandler(token string) http.HandlerFunc {
 		// Fill in what the template shows.
 		data := aboutPage{
 			// The saved theme.
-			Theme: themeFromRequest(r),
+			Theme: themeFromRequest(r), Lang: langFromRequest(r),
 			// The saved text size.
 			Size: sizeFromRequest(r),
 			// The version.
@@ -268,6 +270,8 @@ func aboutHandler(token string) http.HandlerFunc {
 			// Show it.
 			data.Estimate = &v
 		} // end of the estimate check
+		// Turn the texts built here into the chosen language (nothing happens in English).
+		data.localize()
 		// Build the page in memory first, so a template error produces a clean 500 and not a half page.
 		var buf bytes.Buffer
 		// Run the template.

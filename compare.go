@@ -50,6 +50,8 @@ type howRow struct {
 
 // cmpGroupView is one comparison group as the page draws it.
 type cmpGroupView struct {
+	// TitleView is the title as shown; Title stays the English name the Re-test form sends back.
+	TitleView string
 	// Title is the heading of the group.
 	Title string
 	// Why is the reason the models are compared together.
@@ -70,6 +72,8 @@ type cmpGroupView struct {
 type comparePage struct {
 	// Theme is the colour scheme asked for in the address, or empty.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token for the forms.
@@ -362,7 +366,7 @@ func buildCompare(runs []perfRun, skipped int, installed map[string]modelDetails
 			prefix = "e"
 		} // end of the embedding check
 		// The view.
-		v := cmpGroupView{Title: g.Title, Why: g.Why, Headline: g.Headline, Notes: g.Notes}
+		v := cmpGroupView{Title: g.Title, TitleView: g.Title, Why: g.Why, Headline: g.Headline, Notes: g.Notes}
 		// The headings with their bubbles, with element names that are unique on the page.
 		for i, h := range heads {
 			// One heading.
@@ -483,7 +487,7 @@ func compareForm(w http.ResponseWriter, r *http.Request, token string) bool {
 // compareHandler serves the comparison page; it only reads the saved figures and changes nothing.
 func compareHandler(addr ollamaAddress, token string, store *perfStore) http.HandlerFunc {
 	// Read the template once, together with the shared help-bubble templates.
-	page := template.Must(template.New("compare").Parse(compareTemplateText + tipsTemplateText))
+	page := template.Must(template.New("compare").Funcs(i18nFuncs).Parse(compareTemplateText + tipsTemplateText + langbarTemplateText))
 	// The handler.
 	return func(w http.ResponseWriter, r *http.Request) {
 		// The shared checks.
@@ -495,6 +499,9 @@ func compareHandler(addr ollamaAddress, token string, store *perfStore) http.Han
 		data := gatherCompare(r, addr, store)
 		// Add what every page needs.
 		data.Theme, data.Token = themeFromRequest(r), token
+		data.Lang = langFromRequest(r)
+		// The texts built in Go, in the chosen language (the downloads are built elsewhere and stay English).
+		data.localize()
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
 		// Build the page in memory first, so a template error gives a clean 500 and not a half page.

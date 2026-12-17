@@ -197,6 +197,8 @@ type unloadPage struct {
 	Detail string
 	// Theme is the saved theme choice, as on the main page.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token for the forms on this page.
@@ -206,7 +208,7 @@ type unloadPage struct {
 // unloadHandlers builds the two handlers: the first asks "are you sure?" (it changes nothing), the second does the unload.
 func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once; Must stops the program at start-up if the template is broken, which a test would catch first.
-	page := template.Must(template.New("unload").Parse(unloadTemplateText))
+	page := template.Must(template.New("unload").Funcs(i18nFuncs).Parse(unloadTemplateText + langbarTemplateText))
 	// readForm runs the checks that both handlers share and returns the model name; ok is false when a refusal was already sent.
 	readForm := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		// Never read more than 2 KB of form data; the real form is tiny.
@@ -248,8 +250,11 @@ func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Ha
 	show := func(w http.ResponseWriter, r *http.Request, status int, data unloadPage) {
 		// Add what every version of the page needs.
 		data.Theme, data.Token = themeFromRequest(r), token
+		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// Translate what Go built, on a copy, just before the page is drawn.
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

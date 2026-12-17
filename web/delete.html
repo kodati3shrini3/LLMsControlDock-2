@@ -1,7 +1,7 @@
 {{/* Delete page template: one page with several versions, chosen by Kind. The comments are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
@@ -18,33 +18,34 @@
 {{/* A panel that holds the message. */}}
 <section class="panel">
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* Version 1: the model is not loaded and the person must confirm. */}}
 {{if eq .Kind "confirm"}}
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>Delete <code>{{.Model}}</code>?</h1>
+<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</h1>
 {{/* The warning bar. */}}
-<p class="warn" role="alert"><strong>This removes the model from this computer.</strong></p>
+<p class="warn" role="alert"><strong>{{t $.Lang "delete.removes"}}</strong></p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
 {{if .LibText}}<p class="{{if eq .LibClass "ok"}}goodnote{{else}}warn{{end}}" role="{{if eq .LibClass "ok"}}status{{else}}alert{{end}}">{{.LibText}}</p>{{end}}
 {{/* The loss of tuning gets its own box, because it is the part people forget. */}}
-<div class="lossbox" role="alert"><strong>You lose your tuning.</strong> Inference parameters you changed here are deleted with the model. A restored model comes back with the default parameters, so you must tune it again.</div>
+<div class="lossbox" role="alert"><strong>{{t $.Lang "delete.lose_lead"}}</strong> {{t $.Lang "delete.lose_text"}}</div>
 {{/* What will be kept about the model's inference parameters. */}}
 {{if .SnapText}}<p class="{{if eq .SnapClass "ok"}}goodnote{{else}}warn{{end}}">{{.SnapText}}</p>{{end}}
 {{/* The consequences, one by one. */}}
 <ul>
 {{/* Disk space. */}}
-<li>It frees about <strong>{{.SizeText}}</strong> of disk space.</li>
+<li>{{t $.Lang "delete.frees1"}} <strong>{{.SizeText}}</strong> {{t $.Lang "delete.frees2"}}</li>
 {{/* Applications. */}}
-<li>Every application that asks Ollama for <code>{{.Model}}</code> gets an error from now on.</li>
+<li>{{t $.Lang "delete.apps1"}} <code>{{.Model}}</code> {{t $.Lang "delete.apps2"}}</li>
 {{/* How to get it back. */}}
-<li>You can bring it back with <strong>Restore</strong>: it downloads the model again (about {{.SizeText}}) and gives you the latest version of the same name.</li>
+<li>{{t $.Lang "delete.bring1"}} <strong>{{t $.Lang "delete.restore"}}</strong>{{t $.Lang "delete.bring2"}} {{.SizeText}}{{t $.Lang "delete.bring3"}}</li>
 {{/* Models that cannot come back. */}}
-<li>A model you made yourself (from a Modelfile or an import) cannot be downloaded again.</li>
+<li>{{t $.Lang "delete.own"}}</li>
 {{/* End of the consequences. */}}
 </ul>
 {{/* What the monitor keeps. */}}
-<p class="muted">This monitor remembers the name, size and deletion time in a small file on this computer, so Restore can offer the model again.</p>
+<p class="muted">{{t $.Lang "delete.remember"}}</p>
 {{/* The two choices side by side. */}}
 <div class="choices">
 {{/* The Yes form sends the model name and the page token to the second step. */}}
@@ -54,41 +55,41 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Model}}">
 {{/* The Yes button. */}}
-<button type="submit" class="btn-solid">Yes, delete it</button>
+<button type="submit" class="btn-solid">{{t $.Lang "delete.yes"}}</button>
 {{/* End of the Yes form. */}}
 </form>
 {{/* The cancel link simply goes back; nothing was changed. */}}
-<a class="btn-plain" href="/">No, keep it</a>
+<a class="btn-plain" href="/">{{t $.Lang "delete.no"}}</a>
 {{/* End of the choices. */}}
 </div>
 {{/* Version 2: the model is loaded, so it may be in use. */}}
 {{else if eq .Kind "busy"}}
 {{/* The heading names the model. */}}
-<h1>Delete <code>{{.Model}}</code>?</h1>
+<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</h1>
 {{/* The warning bar. */}}
-<p class="warn" role="alert"><strong>This model is loaded right now, so it may be in use.</strong></p>
+<p class="warn" role="alert"><strong>{{t $.Lang "delete.busy_lead"}}</strong></p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
 {{if .LibText}}<p class="{{if eq .LibClass "ok"}}goodnote{{else}}warn{{end}}" role="{{if eq .LibClass "ok"}}status{{else}}alert{{end}}">{{.LibText}}</p>{{end}}
 {{/* The loss of tuning gets its own box, because it is the part people forget. */}}
-<div class="lossbox" role="alert"><strong>You lose your tuning.</strong> Inference parameters you changed here are deleted with the model. A restored model comes back with the default parameters, so you must tune it again.</div>
+<div class="lossbox" role="alert"><strong>{{t $.Lang "delete.lose_lead"}}</strong> {{t $.Lang "delete.lose_text"}}</div>
 {{/* What will be kept about the model's inference parameters. */}}
 {{if .SnapText}}<p class="{{if eq .SnapClass "ok"}}goodnote{{else}}warn{{end}}">{{.SnapText}}</p>{{end}}
 {{/* What the monitor can and cannot see. */}}
-<p>This monitor cannot see whether an application is using it at this moment. Deleting a model that is in use can make that application fail or behave unexpectedly.</p>
+<p>{{t $.Lang "delete.busy_text"}}</p>
 {{/* What happens by itself. */}}
-<p class="muted">If you do nothing, Ollama unloads this model by itself in: <span class="countdown"{{if .Seconds}} data-seconds="{{.Seconds}}"{{end}}>{{.Remaining}}</span>. After that, deleting it is the normal, safe case.</p>
+<p class="muted">{{t $.Lang "unload.if_nothing"}} <span class="countdown"{{if .Seconds}} data-seconds="{{.Seconds}}"{{end}} data-zero="{{t $.Lang "common.unloading_now"}}">{{.Remaining}}</span>. {{t $.Lang "delete.busy_after"}}</p>
 {{/* The first choice: do nothing. */}}
 <div class="choices">
 {{/* Hold goes back and changes nothing. */}}
-<a class="btn-load" href="/">Hold: do not delete</a>
+<a class="btn-load" href="/">{{t $.Lang "delete.hold"}}</a>
 {{/* End of the choices. */}}
 </div>
 {{/* The second choice, for when the person is sure; it needs the exact name typed. */}}
-<h2>Force delete</h2>
+<h2>{{t $.Lang "delete.force_h"}}</h2>
 {{/* Said when the last try had a wrong name. */}}
-{{if .Mismatch}}<p class="warn" role="alert"><strong>The name did not match, so nothing was deleted.</strong></p>{{end}}
+{{if .Mismatch}}<p class="warn" role="alert"><strong>{{t $.Lang "delete.mismatch"}}</strong></p>{{end}}
 {{/* The explanation. */}}
-<p>Only if you are sure that nothing is using it. Type the model name exactly as shown to confirm: <code>{{.Model}}</code> (frees about {{.SizeText}}).</p>
+<p>{{t $.Lang "delete.force_text"}} <code>{{.Model}}</code> {{tf $.Lang "delete.force_frees" .SizeText}}</p>
 {{/* The force form. */}}
 <form method="post" action="/delete/force" autocomplete="off">
 {{/* The page token proves the form comes from this monitor. */}}
@@ -96,71 +97,71 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Model}}">
 {{/* The field where the person types the name. */}}
-<input type="text" name="typed" class="stopfield" aria-label="Type the model name to confirm" placeholder="{{.Model}}" required maxlength="300">
+<input type="text" name="typed" class="stopfield" aria-label="{{t $.Lang "delete.type_aria"}}" placeholder="{{.Model}}" required maxlength="300">
 {{/* The force button. */}}
-<button type="submit" class="unload">Force delete</button>
+<button type="submit" class="unload">{{t $.Lang "delete.force_h"}}</button>
 {{/* End of the force form. */}}
 </form>
 {{/* Version 3: the delete worked. */}}
 {{else if eq .Kind "done"}}
 {{/* The heading names the model. */}}
-<h1>Deleted <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "delete.h1_done"}} <code>{{.Model}}</code></h1>
 {{/* Say so; it was checked afterwards. */}}
-<p><strong>Done.</strong> Ollama no longer lists this model, and about {{.SizeText}} of disk space is free again.</p>
+<p><strong>{{t $.Lang "common.done"}}</strong> {{tf $.Lang "delete.done_text" .SizeText}}</p>
 {{/* A problem with the memory file, if any. */}}
 {{if .Note}}<p class="warn" role="alert">{{.Note}}</p>{{end}}
 {{/* Whether the parameter snapshot was kept. */}}
-{{if .SnapFile}}<p class="goodnote">A snapshot of its inference parameters was saved in the history folder: <code>{{.SnapFile}}</code></p>{{end}}
-{{if .SnapErr}}<p class="warn" role="alert">No snapshot of its inference parameters was saved: {{.SnapErr}}</p>{{end}}
+{{if .SnapFile}}<p class="goodnote">{{t $.Lang "delete.snap_file"}} <code>{{.SnapFile}}</code></p>{{end}}
+{{if .SnapErr}}<p class="warn" role="alert">{{t $.Lang "delete.snap_err"}} {{.SnapErr}}</p>{{end}}
 {{/* How to get it back. */}}
-<p class="muted">It stays in the table, greyed out, with a Restore icon.</p>
+<p class="muted">{{t $.Lang "delete.stays"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 4: the model is not installed (any more). */}}
 {{else if eq .Kind "gone"}}
 {{/* The heading names the model. */}}
-<h1>Delete <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></h1>
 {{/* Say so; there is nothing to delete. */}}
-<p>Ollama does not list this model any more, so there is nothing to delete.</p>
+<p>{{t $.Lang "delete.gone"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 5: how to restore (information only in this phase). */}}
 {{else if eq .Kind "restore"}}
 {{/* The heading names the model. */}}
-<h1>Restore <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "delete.restore"}} <code>{{.Model}}</code></h1>
 {{/* What is remembered. */}}
-<p>Deleted on {{.When}}. Size then: <strong>{{.SizeText}}</strong>.{{if .Digest}} Fingerprint then: <code>{{.Digest}}</code>.{{end}}</p>
+<p>{{t $.Lang "delete.deleted_on"}} {{.When}}. {{t $.Lang "delete.size_then"}} <strong>{{.SizeText}}</strong>.{{if .Digest}} {{t $.Lang "delete.fp_then"}} <code>{{.Digest}}</code>.{{end}}</p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
 {{if .LibText}}<p class="{{if eq .LibClass "ok"}}goodnote{{else}}warn{{end}}" role="{{if eq .LibClass "ok"}}status{{else}}alert{{end}}">{{.LibText}}</p>{{end}}
 {{/* What Restore means. */}}
-<p>Restoring means downloading the model again from the Ollama library. You get the latest version of this name, which may differ from the one that was deleted.</p>
+<p>{{t $.Lang "delete.restore_means"}}</p>
 {{/* The loss of tuning gets its own box, because it is the part people forget. */}}
-<div class="lossbox" role="alert"><strong>You lose your tuning.</strong> Inference parameters you changed here are deleted with the model. A restored model comes back with the default parameters, so you must tune it again.</div>
+<div class="lossbox" role="alert"><strong>{{t $.Lang "delete.lose_lead"}}</strong> {{t $.Lang "delete.lose_text"}}</div>
 {{/* Whether the old parameter values were kept, so the person knows before clicking View history. */}}
-{{if .SnapCount}}<p class="goodnote">A snapshot of the parameters it had was kept ({{.SnapCount}}). Use View history below.</p>{{else}}<p class="warn">No snapshot of its parameters was kept, so the old values are not known.</p>{{end}}
+{{if .SnapCount}}<p class="goodnote">{{tf $.Lang "delete.snap_kept" .SnapCount}}</p>{{else}}<p class="warn">{{t $.Lang "delete.snap_none"}}</p>{{end}}
 {{/* Models that cannot come back. */}}
-<p>A model you made yourself (from a Modelfile or an import) cannot be downloaded again.</p>
+<p>{{t $.Lang "delete.own"}}</p>
 {{if .ShowPull}}
 {{/* The command depends on where Ollama runs; the monitor cannot know that, so all three are shown. */}}
-<p>Run the command that matches how Ollama is installed. Replace the parts in angle brackets with your own names.</p>
+<p>{{t $.Lang "delete.pull_intro"}}</p>
 <table class="cmds">
-<thead><tr><th scope="col">Where Ollama runs</th><th scope="col">Command</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "delete.col_where"}}</th><th scope="col">{{t $.Lang "delete.col_cmd"}}</th></tr></thead>
 <tbody>
-<tr><th scope="row">Directly on the computer</th><td><code id="cmd-local">ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-local" hidden aria-label="Copy command: directly on the computer"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">Copy</span></button></td></tr>
-<tr><th scope="row">In Docker</th><td><code id="cmd-docker">docker exec -it &lt;container-name&gt; ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-docker" hidden aria-label="Copy command: in Docker"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">Copy</span></button><br><span class="muted">find the name with: <code id="cmd-docker-find">docker ps</code></span> <button type="button" class="copybtn" data-target="cmd-docker-find" hidden aria-label="Copy command: find the Docker container name"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">Copy</span></button></td></tr>
-<tr><th scope="row">In Kubernetes</th><td><code id="cmd-k8s">kubectl exec -it -n &lt;namespace&gt; &lt;pod-name&gt; -- ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-k8s" hidden aria-label="Copy command: in Kubernetes"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">Copy</span></button><br><span class="muted">find the pod with: <code id="cmd-k8s-find">kubectl get pods -n &lt;namespace&gt;</code></span> <button type="button" class="copybtn" data-target="cmd-k8s-find" hidden aria-label="Copy command: find the Kubernetes pod name"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">Copy</span></button></td></tr>
+<tr><th scope="row">{{t $.Lang "delete.direct"}}</th><td><code id="cmd-local">ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-local" hidden aria-label="{{t $.Lang "find.aria_copy_local"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button></td></tr>
+<tr><th scope="row">{{t $.Lang "find.in_docker"}}</th><td><code id="cmd-docker">docker exec -it &lt;container-name&gt; ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-docker" hidden aria-label="{{t $.Lang "find.aria_copy_docker"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button><br><span class="muted">{{t $.Lang "find.find_name"}} <code id="cmd-docker-find">docker ps</code></span> <button type="button" class="copybtn" data-target="cmd-docker-find" hidden aria-label="{{t $.Lang "find.aria_copy_dockerfind"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button></td></tr>
+<tr><th scope="row">{{t $.Lang "find.in_k8s"}}</th><td><code id="cmd-k8s">kubectl exec -it -n &lt;namespace&gt; &lt;pod-name&gt; -- ollama pull {{.Model}}</code> <button type="button" class="copybtn" data-target="cmd-k8s" hidden aria-label="{{t $.Lang "find.aria_copy_k8s"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button><br><span class="muted">{{t $.Lang "find.find_pod"}} <code id="cmd-k8s-find">kubectl get pods -n &lt;namespace&gt;</code></span> <button type="button" class="copybtn" data-target="cmd-k8s-find" hidden aria-label="{{t $.Lang "find.aria_copy_k8sfind"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button></td></tr>
 </tbody>
 </table>
-<p class="muted">The command must run where Ollama runs, because the model is stored there. The Kubernetes line has not been tested on a real cluster. The Copy button only copies the text; you paste it into the terminal yourself.</p>
+<p class="muted">{{t $.Lang "delete.pull_note"}}</p>
 {{/* The announcement for screen readers after a copy. */}}
-<p id="copystatus" class="sr-only" role="status" aria-live="polite"></p>
+<p id="copystatus" class="sr-only" role="status" aria-live="polite" data-copied="{{t $.Lang "copy.copied"}}" data-failed="{{t $.Lang "copy.failed"}}" data-live-ok="{{t $.Lang "copy.live_ok"}}" data-live-fail="{{t $.Lang "copy.live_fail"}}"></p>
 {{end}}
 {{/* What happens afterwards. */}}
-<p class="muted">When the download is finished, this model appears in the table again and the greyed row disappears.</p>
+<p class="muted">{{t $.Lang "delete.after_download"}}</p>
 {{/* The two choices side by side. */}}
 <div class="choices">
 {{/* Back. */}}
-<a class="btn-load" href="/">Back to the monitor</a>
+<a class="btn-load" href="/">{{t $.Lang "common.back"}}</a>
 {{/* The history form only shows what was kept; it changes nothing. */}}
 <form method="post" action="/restore/history">
 {{/* The page token proves the form comes from this monitor. */}}
@@ -168,7 +169,7 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Model}}">
 {{/* The button. */}}
-<button type="submit" class="btn-plain">View history (inference parameters it had)</button>
+<button type="submit" class="btn-plain">{{t $.Lang "delete.view_history"}}</button>
 {{/* End of the history form. */}}
 </form>
 {{/* The forget form removes the greyed row without touching Ollama. */}}
@@ -178,7 +179,7 @@
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Model}}">
 {{/* The button. */}}
-<button type="submit" class="btn-plain">Remove this greyed row (I do not need it back)</button>
+<button type="submit" class="btn-plain">{{t $.Lang "delete.forget"}}</button>
 {{/* End of the forget form. */}}
 </form>
 {{/* End of the choices. */}}
@@ -186,35 +187,35 @@
 {{/* Version 5b: the history of a deleted model (read-only). */}}
 {{else if eq .Kind "history"}}
 {{/* The heading names the model. */}}
-<h1>History of <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "delete.history_of"}} <code>{{.Model}}</code></h1>
 {{if .Snaps}}
 {{/* One block per snapshot, newest first. */}}
-<p class="muted">Taken when the model was deleted. This is a record only; nothing here changes Ollama.</p>
+<p class="muted">{{t $.Lang "delete.taken"}}</p>
 {{range .Snaps}}
-<h2>Deleted on {{.When}}</h2>
-<p class="muted">Size then {{.SizeText}}. Fingerprint then <code>{{.Digest}}</code>. Kept in <code>history/{{.File}}</code></p>
+<h2>{{t $.Lang "delete.deleted_on"}} {{.When}}</h2>
+<p class="muted">{{t $.Lang "delete.size_then2"}} {{.SizeText}}. {{t $.Lang "delete.fp_then2"}} <code>{{.Digest}}</code>. {{t $.Lang "delete.kept_in"}} <code>history/{{.File}}</code></p>
 {{if .Params}}
 <table class="cmds">
-<thead><tr><th scope="col">Inference parameter</th><th scope="col">Value</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "delete.col_param"}}</th><th scope="col">{{t $.Lang "delete.col_value"}}</th></tr></thead>
 <tbody>
 {{range .Params}}<tr><th scope="row"><code>{{.Name}}</code></th><td><code>{{.Value}}</code></td></tr>
 {{end}}</tbody>
 </table>
 {{else}}
-<p>No inference parameters were set on this model.</p>
+<p>{{t $.Lang "delete.no_params"}}</p>
 {{end}}
 {{end}}
 {{else}}
 {{/* Nothing kept. */}}
-<p>No history was recorded for this model. It was deleted before the history existed, or no snapshot could be saved.</p>
+<p>{{t $.Lang "delete.no_history"}}</p>
 {{end}}
 {{/* The choices. */}}
 <div class="choices">
-<a class="btn-load" href="/">Back to the monitor</a>
+<a class="btn-load" href="/">{{t $.Lang "common.back"}}</a>
 <form method="post" action="/restore">
 <input type="hidden" name="token" value="{{.Token}}">
 <input type="hidden" name="model" value="{{.Model}}">
-<button type="submit" class="btn-plain">Back to Restore</button>
+<button type="submit" class="btn-plain">{{t $.Lang "delete.back_restore"}}</button>
 </form>
 </div>
 {{/* Version 6: the greyed row was removed or is unknown. */}}
@@ -222,17 +223,17 @@
 {{/* The heading names the model. */}}
 <h1><code>{{.Model}}</code></h1>
 {{/* Say so. */}}
-<p>This monitor no longer lists this model as deleted. Ollama was not touched.</p>
+<p>{{t $.Lang "delete.forgotten"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 7: something went wrong. */}}
 {{else}}
 {{/* The heading names the model. */}}
-<h1>Delete <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></h1>
 {{/* Say what went wrong, in the plain words the program already uses. */}}
-<p><strong>Could not do this.</strong> {{.Detail}}</p>
+<p><strong>{{t $.Lang "common.could_not"}}</strong> {{.Detail}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* End of the versions. */}}
 {{end}}
 {{/* End of the panel. */}}

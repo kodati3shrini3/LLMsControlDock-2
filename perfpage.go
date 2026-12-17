@@ -41,6 +41,8 @@ type perfRow struct {
 
 // perfGroup is one table with a heading.
 type perfGroup struct {
+	// Lang is the page language, so the group template can translate its column heading.
+	Lang string
 	// Title is the heading of the table.
 	Title string
 	// Tip is the help bubble of the heading, when it has one.
@@ -57,6 +59,8 @@ type perfGroup struct {
 type perfPage struct {
 	// Theme is the saved colour theme, or empty to follow the system.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token every form carries.
@@ -454,7 +458,7 @@ func historyTable(runs []perfRun, kind string) ([]string, [][]string) {
 // perfHandlers builds the six handlers: the start page (changes nothing), the run, the two steps of clearing all saved results, and the two steps of clearing one model's results; the history folder receives a safety copy of whatever is removed.
 func perfHandlers(addr ollamaAddress, token string, store *perfStore, hist *historyStore) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("performance").Parse(performanceTemplateText + tipsTemplateText))
+	page := template.Must(template.New("performance").Funcs(i18nFuncs).Parse(performanceTemplateText + tipsTemplateText + langbarTemplateText))
 	// The help bubbles never change, so build them once, each with an element name that is unique on the page.
 	tips := map[string]tipView{}
 	// One for each indicator, and the loaded context column that is shared with the Loaded table.
@@ -466,8 +470,16 @@ func perfHandlers(addr ollamaAddress, token string, store *perfStore, hist *hist
 	show := func(w http.ResponseWriter, r *http.Request, status int, data perfPage) {
 		// Add what every version needs.
 		data.Theme, data.Token = themeFromRequest(r), token
+		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// Turn the texts built in Go into the chosen language (nothing happens in English).
+		// Give every group the language, because its template runs on the group and not on the page.
+		for i := range data.Groups {
+			// Set it.
+			data.Groups[i].Lang = data.Lang
+		} // end of the groups loop
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

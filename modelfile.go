@@ -30,6 +30,10 @@ const maxModelfileShown = 512 * 1024
 type modelfilePage struct {
 	// Theme is the chosen colour theme, or empty to follow the system.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
+	// Token is the page token of this monitor; the language switch needs it.
+	Token string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Kind is modelfile, notinstalled or error.
@@ -63,13 +67,17 @@ func cutText(text string, max int) (string, bool) {
 // modelfileHandler builds the handler of the read-only Modelfile page: it only reads from Ollama and changes nothing.
 func modelfileHandler(addr ollamaAddress, token string) http.HandlerFunc {
 	// Read the template once; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("modelfile").Parse(modelfileTemplateText))
+	page := template.Must(template.New("modelfile").Funcs(i18nFuncs).Parse(modelfileTemplateText + langbarTemplateText))
 	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
 	show := func(w http.ResponseWriter, r *http.Request, status int, data modelfilePage) {
 		// Add the theme.
 		data.Theme = themeFromRequest(r)
+		data.Lang = langFromRequest(r)
+		data.Token = token
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// The texts built in Go, in the chosen language.
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

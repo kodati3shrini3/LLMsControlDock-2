@@ -17,7 +17,10 @@ import ( // import lists the standard-library packages this file uses.
 ) // end of imports
 
 // backArrowMarkup is the round arrow link every sub-page carries at its top right.
-const backArrowMarkup = `<a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback">`
+const backArrowMarkup = `<a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback">`
+
+// backArrowRendered is the same arrow as a visitor gets it in English, after the template has run.
+const backArrowRendered = `<a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback">`
 
 // TestEverySubPageTemplateHasTheBackArrow checks, in the template files, that each sub-page has the arrow once, and the main page and the tips file have none.
 func TestEverySubPageTemplateHasTheBackArrow(t *testing.T) {
@@ -42,7 +45,7 @@ func TestEverySubPageTemplateHasTheBackArrow(t *testing.T) {
 		// The main page and the shared bubble texts have none; every other page has exactly one.
 		want := 1
 		// The two exceptions.
-		if g := filepath.ToSlash(f); g == "web/index.html" || g == "web/tips.html" {
+		if g := filepath.ToSlash(f); g == "web/index.html" || g == "web/tips.html" || g == "web/langbar.html" {
 			// None.
 			want = 0
 		} // end of the exception check
@@ -104,7 +107,7 @@ func TestBackArrowOnTheRenderedPages(t *testing.T) {
 	// Check each.
 	for name, body := range pages {
 		// The arrow, its accessible name and its tooltip.
-		for _, w := range []string{backArrowMarkup, `class="tipbox backtop"`, `id="tipback">Back to the monitor</span>`} {
+		for _, w := range []string{backArrowRendered, `class="tipbox backtop"`, `id="tipback">Back to the monitor</span>`} {
 			// Look for it.
 			if !strings.Contains(body, w) {
 				// Report the gap.

@@ -111,7 +111,7 @@ func TestPageShowsTimerUnderState(t *testing.T) {
 		t.Fatalf("status %d", status)
 	} // end of the status check
 	// The timer markup: its own line, the timer class, ticking seconds and the role.
-	if !regexp.MustCompile(`<span class="timerline"><span class="timer countdown" data-seconds="\d+" role="timer" aria-label="Time until Ollama unloads alpha:1b">[^<]+</span></span>`).MatchString(body) {
+	if !regexp.MustCompile(`<span class="timerline"><span class="timer countdown" data-seconds="\d+" data-zero="unloading now" role="timer" aria-label="Time until Ollama unloads alpha:1b">[^<]+</span></span>`).MatchString(body) {
 		// Report the problem.
 		t.Fatalf("no ticking timer line in the page")
 	} // end of the timer check

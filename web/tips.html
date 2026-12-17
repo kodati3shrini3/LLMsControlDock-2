@@ -4,13 +4,13 @@
 {{/* What the heading means. */}}
 <span class="tip-part">{{.Plain}}</span>
 {{/* A real example. */}}
-<span class="tip-part"><strong>Example:</strong> {{.Example}}</span>
+<span class="tip-part"><strong>{{or .LblExample "Example:"}}</strong> {{.Example}}</span>
 {{/* What it helps you decide. */}}
-<span class="tip-part"><strong>Helps you decide:</strong> {{.Decide}}</span>
+<span class="tip-part"><strong>{{or .LblDecide "Helps you decide:"}}</strong> {{.Decide}}</span>
 {{/* Task names, only for categories. */}}
 {{if .AlsoKnown}}
 {{/* The common names. */}}
-<span class="tip-part"><strong>Also known as:</strong> {{.AlsoKnown}}</span>
+<span class="tip-part"><strong>{{or .LblAlso "Also known as:"}}</strong> {{.AlsoKnown}}</span>
 {{/* End of the task-name check. */}}
 {{end}}
 {{/* End of the bubble content. */}}

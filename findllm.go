@@ -1296,6 +1296,8 @@ func readFindMachine(ctx context.Context, local bool) findMachine {
 type findPage struct {
 	// Theme and Size are the saved look choices.
 	Theme, Size string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Token proves the form comes from this page.
 	Token string
 	// Tips are the help bubbles by name.
@@ -1407,7 +1409,7 @@ func findLLMHandlers(addr ollamaAddress, token string, store *perfStore) (http.H
 	// kept is the last successful search; nil when there is none.
 	var kept *findKept
 	// Parse the template once.
-	page := template.Must(template.New("findllm").Parse(findLLMTemplateText + tipsTemplateText))
+	page := template.Must(template.New("findllm").Funcs(i18nFuncs).Parse(findLLMTemplateText + tipsTemplateText + langbarTemplateText))
 	// Whether Ollama runs on this computer.
 	local := isLocalAddress(addr.URL)
 	// The help bubbles, by name.
@@ -1420,7 +1422,7 @@ func findLLMHandlers(addr ollamaAddress, token string, store *perfStore) (http.H
 	// render draws the page for a selection.
 	render := func(w http.ResponseWriter, r *http.Request, sel findSelection, fm findMachine, problems []string, searched bool, results []resultView, cloudRes []resultView, cloudMore int, total, cloud, noSize int, errText, readAt, copyNote, instNote string, status int) {
 		// The tick boxes.
-		data := findPage{Theme: themeFromRequest(r), Size: sizeFromRequest(r), Token: token, Tips: tips, Chat: sel.Chat, AnyMode: sel.Any, DomainAnyMode: sel.DomainAny, SortName: sortOrder(sel.Sort) == "name", SortUpdated: sortOrder(sel.Sort) == "updated", UpdatedNote: updatedNote(sel.Sort, results, cloudRes), Problems: problems, Searched: searched, Error: errText, ReadAt: readAt, CopyNote: copyNote, InstalledNote: instNote, CloudResults: cloudRes, CloudMore: cloudMore, Results: results, Summary: findSummary(len(results), total, cloud, noSize, sel.Sort, readAt)}
+		data := findPage{Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: token, Tips: tips, Chat: sel.Chat, AnyMode: sel.Any, DomainAnyMode: sel.DomainAny, SortName: sortOrder(sel.Sort) == "name", SortUpdated: sortOrder(sel.Sort) == "updated", UpdatedNote: updatedNote(sel.Sort, results, cloudRes), Problems: problems, Searched: searched, Error: errText, ReadAt: readAt, CopyNote: copyNote, InstalledNote: instNote, CloudResults: cloudRes, CloudMore: cloudMore, Results: results, Summary: findSummaryL(langFromRequest(r), len(results), total, cloud, noSize, sel.Sort, readAt)}
 		// The abilities.
 		for _, k := range abilityKeys {
 			// One box.
@@ -1539,6 +1541,8 @@ func findLLMHandlers(addr ollamaAddress, token string, store *perfStore) (http.H
 		// Build the page in memory first, so a template error gives a clean 500.
 		var buf bytes.Buffer
 		// Fill the template.
+		// Translate what was built in Go (English stays as it is).
+		data.localize()
 		if err := page.Execute(&buf, data); err != nil {
 			// Log the real reason.
 			log.Printf("find LLM page error: %v", err)
@@ -1850,74 +1854,87 @@ func updatedNote(order string, lists ...[]resultView) string {
 	return "Models are ordered by the update words ollama.com shows for each model, such as \"1 month ago\", the most recent first. The words are rounded and give no exact date, so models with the same words are in name order, and a model without update words comes last."
 } // end of updatedNote
 
-// findSummary writes the sentence above the results in correct singular and plural.
+// findSummary writes the sentence above the results in correct singular and plural, in English.
 func findSummary(shown, total, cloud, noSize int, order, readAt string) string {
+	// English is the default language.
+	return findSummaryL(defaultLang, shown, total, cloud, noSize, order, readAt)
+} // end of findSummary
+
+// fp fills values into a phrase of the chosen language; with no translation the English phrase is filled the same way.
+func fp(lang, pattern string, args ...any) string {
+	// Translate the pattern, then fill it.
+	return fmt.Sprintf(tp(lang, pattern), args...)
+} // end of fp
+
+// findSummaryL writes the sentence above the results in the chosen language.
+func findSummaryL(lang string, shown, total, cloud, noSize int, order, readAt string) string {
+	// The sentence about when the list was read.
+	read := fp(lang, "The library list was read on %v.", readAt)
 	// Nothing matched.
 	if total == 0 {
 		// Say so, with the same facts.
-		return "No model matches your choices. Try ticking fewer of them. The library list was read on " + readAt + "." + findLeftOut(cloud, noSize)
+		return tp(lang, "No model matches your choices. Try ticking fewer of them.") + " " + read + findLeftOutL(lang, cloud, noSize)
 	} // end of the empty case
 	// How many are shown.
-	which := "all are shown"
+	which := tp(lang, "all are shown")
 	// Fewer shown than matching.
 	if shown < total {
-		// Say how many.
-		// What the shown ones are depends on the chosen order.
+		// The words depend on the order chosen.
 		switch sortOrder(order) {
-		// Name A to Z.
+		// By name.
 		case "name":
 			// The first ones by name.
-			which = fmt.Sprintf("the first %d by name are shown", shown)
-		// Most downloaded first.
+			which = fp(lang, "the first %v by name are shown", shown)
+		// By downloads.
 		case "downloads":
-			// The most downloaded ones.
-			which = fmt.Sprintf("the %d most downloaded are shown", shown)
-		// The default: most recently updated first.
+			// The most downloaded.
+			which = fp(lang, "the %v most downloaded are shown", shown)
+		// By update.
 		default:
-			// The most recently updated ones.
-			which = fmt.Sprintf("the %d most recently updated are shown", shown)
+			// The most recently updated.
+			which = fp(lang, "the %v most recently updated are shown", shown)
 		} // end of the order check
 	} // end of the count check
-	// The verb agrees with the number.
-	verb := "match"
+	// The verb depends on one or many.
+	pattern := "%v match your choices; %v."
 	// One model.
 	if total == 1 {
 		// Singular.
-		verb = "matches"
+		pattern = "%v matches your choices; %v."
 	} // end of the verb choice
-	// The sentence.
-	return countText(total) + " " + verb + " your choices; " + which + ". The library list was read on " + readAt + "." + findLeftOut(cloud, noSize)
-} // end of findSummary
+	// The sentence, then when the list was read, then what was left out.
+	return fp(lang, pattern, localizeCount(lang, countText(total)), which) + " " + read + findLeftOutL(lang, cloud, noSize)
+} // end of findSummaryL
 
-// findLeftOut says what was left out of the list and why; empty when nothing was.
-func findLeftOut(cloud, noSize int) string {
-	// The text so far.
+// findLeftOutL says what was left out of the list because of the chosen size or memory class, in the chosen language.
+func findLeftOutL(lang string, cloud, noSize int) string {
+	// Start empty.
 	s := ""
-	// Cloud models.
+	// Cloud models are not shown when a size or memory class is chosen.
 	switch {
 	// One.
 	case cloud == 1:
-		// Singular.
-		s += " 1 cloud model (it runs on Ollama's servers, not on this computer) is not shown because you chose a size or a memory class, which does not apply to it."
+		// The sentence.
+		s += " " + tp(lang, "1 cloud model (it runs on Ollama's servers, not on this computer) is not shown because you chose a size or a memory class, which does not apply to it.")
 	// Several.
 	case cloud > 1:
-		// Plural.
-		s += fmt.Sprintf(" %d cloud models (they run on Ollama's servers, not on this computer) are not shown because you chose a size or a memory class, which does not apply to them.", cloud)
+		// The sentence with the number.
+		s += " " + fp(lang, "%v cloud models (they run on Ollama's servers, not on this computer) are not shown because you chose a size or a memory class, which does not apply to them.", cloud)
 	} // end of the cloud switch
-	// Models without a readable size.
+	// Models with no size are left out when a size is chosen.
 	switch {
 	// One.
 	case noSize == 1:
-		// Singular.
-		s += " 1 model that shows no size was left out because you chose a size."
+		// The sentence.
+		s += " " + tp(lang, "1 model that shows no size was left out because you chose a size.")
 	// Several.
 	case noSize > 1:
-		// Plural.
-		s += fmt.Sprintf(" %d models that show no size were left out because you chose a size.", noSize)
+		// The sentence with the number.
+		s += " " + fp(lang, "%v models that show no size were left out because you chose a size.", noSize)
 	} // end of the size switch
-	// The text.
+	// The result.
 	return s
-} // end of findLeftOut
+} // end of findLeftOutL
 
 // numberText writes a number for a text box: empty when not known.
 func numberText(v float64) string {
