@@ -43,3 +43,6 @@ regressionTest/
 
 # Results of the smoke and load test runs (local only)
 smokeAndLoadTest/results/
+
+# Local helper scripts and patch files, never published
+scripts/
