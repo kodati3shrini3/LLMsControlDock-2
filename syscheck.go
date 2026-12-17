@@ -120,6 +120,8 @@ type sysPage struct {
 	Kind string
 	// Theme and Size are the saved look.
 	Theme, Size string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Token is the page token for the forms.
 	Token string
 	// WordWrong is true when the uninstall form came back without the typed word.
@@ -317,7 +319,7 @@ func uninstallPlan(d desktopIcon) []uninstallItem {
 // systemCheckHandlers builds the four handlers: the report, Continue, the uninstall question and the uninstall itself.
 func systemCheckHandlers(addr ollamaAddress, mon *monitor, token string, desktop desktopIcon) (show, cont, ask, confirm http.HandlerFunc) {
 	// Read the template once.
-	page := template.Must(template.New("syscheck").Parse(systemCheckTemplateText))
+	page := template.Must(template.New("syscheck").Funcs(i18nFuncs).Parse(systemCheckTemplateText + langbarTemplateText))
 	// The hardware report is made once, when first needed; the hardware does not change while the program runs.
 	var (
 		// mu protects the cached report.
@@ -361,8 +363,11 @@ func systemCheckHandlers(addr ollamaAddress, mon *monitor, token string, desktop
 	send := func(w http.ResponseWriter, r *http.Request, data sysPage) {
 		// What every page needs.
 		data.Theme, data.Token, data.Size = themeFromRequest(r), token, sizeFromRequest(r)
+		data.Lang = langFromRequest(r)
 		// On the first start there is no way back to the monitor except Continue.
 		data.First = firstStart(r)
+		// Turn the texts built in Go into the chosen language (nothing happens in English).
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

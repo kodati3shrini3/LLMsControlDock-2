@@ -343,6 +343,8 @@ type gearPage struct {
 	Max int64
 	// Theme is the saved theme choice, as on the main page.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token for the forms on this page.
@@ -641,7 +643,7 @@ var gearTipKeys = map[string]string{"saved": "Set in the model", "default": "Oll
 // gearHandlers builds the three handlers: the settings page (shows, changes nothing), the review page (checks the typed values and asks "are you sure?"), and the save (changes the model).
 func gearHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("gear").Parse(gearTemplateText + tipsTemplateText))
+	page := template.Must(template.New("gear").Funcs(i18nFuncs).Parse(gearTemplateText + tipsTemplateText + langbarTemplateText))
 	// The help bubbles never change, so build them once.
 	tips := map[string]tipView{}
 	// The fixed ones.
@@ -660,8 +662,11 @@ func gearHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Hand
 	show := func(w http.ResponseWriter, r *http.Request, status int, data gearPage) {
 		// Add what every version of the page needs.
 		data.Theme, data.Token, data.Tips = themeFromRequest(r), token, tips
+		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// Translate what Go built, on a copy, just before the page is drawn.
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

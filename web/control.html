@@ -1,7 +1,7 @@
 {{/* Stop pages: the question and the last page. The comments are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
@@ -10,7 +10,7 @@
 {{/* Both colour schemes are supported. */}}
 <meta name="color-scheme" content="light dark">
 {{/* The title shown on the browser tab. */}}
-<title>{{if eq .Kind "stopped"}}Stopped{{else}}Stop the monitor{{end}} - LLMsControlDock</title>
+<title>{{if eq .Kind "stopped"}}{{t $.Lang "ctl.title_stopped"}}{{else}}{{t $.Lang "ctl.title_stop"}}{{end}} - LLMsControlDock</title>
 {{/* Our one stylesheet. */}}
 <link rel="stylesheet" href="/app.css">
 </head>{{/* end of the head. */}}
@@ -21,35 +21,36 @@
 {{/* After the monitor has stopped there is nothing to go back to, so the last page has no arrow. */}}
 {{if ne .Kind "stopped"}}
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{end}}
 {{/* Version 1: the question. */}}
 {{if eq .Kind "stopask"}}
-<h1>Stop the monitor?</h1>
-<p>This closes LLMsControlDock. Ollama and its models are not touched: whatever is loaded stays loaded.</p>
+<h1>{{t $.Lang "ctl.h1_ask"}}</h1>
+<p>{{t $.Lang "ctl.ask_text"}}</p>
 {{/* What is running right now, with the symbol and words so colour is never the only signal. */}}
 {{if .Work}}
-<p class="warn" role="alert"><strong>⚠ Something is running right now:</strong></p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "ctl.work_lead"}}</strong></p>
 <ul>
 {{range .Work}}<li>{{.}}</li>{{end}}
 </ul>
 {{end}}
-<p class="muted">You can start it again with <code>./bin/LLMsControlDock</code>.</p>
+<p class="muted">{{t $.Lang "ctl.restart1"}} <code>./bin/LLMsControlDock</code>.</p>
 {{/* The two choices side by side. */}}
 <div class="choices">
 {{/* The confirm form sends the page token to the real stop. */}}
 <form method="post" action="/stop/confirm">
 <input type="hidden" name="token" value="{{.Token}}">
-<button type="submit" class="btn-solid"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg> Yes, stop the monitor</button>
+<button type="submit" class="btn-solid"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg> {{t $.Lang "ctl.yes"}}</button>
 </form>
 {{/* The safe choice goes back to the monitor and changes nothing. */}}
-<a class="btn-plain" href="/">No, keep it running</a>
+<a class="btn-plain" href="/">{{t $.Lang "ctl.no"}}</a>
 </div>
 {{/* Version 2: the last page. */}}
 {{else}}
-<h1>The monitor has stopped</h1>
-<p>Nothing is running any more. Ollama and its models were not touched.</p>
-<p class="muted">Start it again with <code>./bin/LLMsControlDock</code> and reload this page.</p>
+<h1>{{t $.Lang "ctl.h1_stopped"}}</h1>
+<p>{{t $.Lang "ctl.stopped_text"}}</p>
+<p class="muted">{{t $.Lang "ctl.restart2"}} <code>./bin/LLMsControlDock</code> {{t $.Lang "ctl.restart3"}}</p>
 {{end}}
 {{/* End of the panel. */}}
 </section>

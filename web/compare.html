@@ -1,14 +1,14 @@
 {{/* Comparison page: the latest saved performance test of each model, in groups that may be compared like for like, with the method, the references and the notice. The comments are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
 {{/* Fit the page to the width of the screen on phones. */}}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{/* The title shown on the browser tab. */}}
-<title>Compare models - LLMsControlDock</title>
+<title>{{t $.Lang "cmp.title"}} - LLMsControlDock</title>
 {{/* Our one stylesheet. */}}
 <link rel="stylesheet" href="/app.css">
 </head>{{/* end of the head. */}}
@@ -18,43 +18,44 @@
 {{/* A panel that holds the comparison. */}}
 <section class="panel">
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The page heading. */}}
-<h1>Compare models</h1>
+<h1>{{t $.Lang "cmp.title"}}</h1>
 {{/* The short notice, always at the top, with a link to the full text at the bottom. */}}
-<div class="cmpnotice" role="note"><strong>Important notice.</strong> {{.NoticeShort}} <a href="#notice">Read the full notice</a>.</div>
+<div class="cmpnotice" role="note"><strong>{{t $.Lang "cmp.notice_lead"}}</strong> {{.NoticeShort}} <a href="#notice">{{t $.Lang "cmp.notice_more"}}</a>.</div>
 {{/* Nothing saved yet. */}}
 {{if .Empty}}
-<p>No model has been through a performance test yet. Use the chart icon before a model name on the monitor page to test one, then come back here.</p>
+<p>{{t $.Lang "cmp.empty"}}</p>
 {{range .Notes}}<p class="muted">{{.}}</p>{{end}}
 {{else}}
 {{/* The two saves and the jump to the method; each is a small form, and the program writes the file into the results folder itself. */}}
 <div class="cmpactions">
-<form method="post" action="/compare/pdf"><input type="hidden" name="token" value="{{.Token}}"><button type="submit" class="btn-plain">Save this comparison as PDF</button></form>
-<form method="post" action="/compare/csv"><input type="hidden" name="token" value="{{.Token}}"><button type="submit" class="btn-plain">Save the data as CSV</button></form>
-<a class="btn-plain" href="#how">How and why this was done</a>
-<a class="btn-plain" href="/help?topic=read-performance#read-performance">How to read these results</a>
+<form method="post" action="/compare/pdf"><input type="hidden" name="token" value="{{.Token}}"><button type="submit" class="btn-plain">{{t $.Lang "cmp.save_pdf"}}</button></form>
+<form method="post" action="/compare/csv"><input type="hidden" name="token" value="{{.Token}}"><button type="submit" class="btn-plain">{{t $.Lang "cmp.save_csv"}}</button></form>
+<a class="btn-plain" href="#how">{{t $.Lang "cmp.how_link"}}</a>
+<a class="btn-plain" href="/help?topic=read-performance#read-performance">{{t $.Lang "pf.how_read"}}</a>
 </div>
 {{/* What the figures say, in plain words. */}}
-<h2>What the figures say</h2>
+<h2>{{t $.Lang "cmp.says"}}</h2>
 <ul>
 {{range .Findings}}<li>{{.}}</li>{{end}}
 </ul>
 {{/* One block for each group of models that may be compared with each other. */}}
 {{range $g := .Groups}}
-<div class="cmpgroup"><h2>{{$g.Title}}</h2></div>
+<div class="cmpgroup"><h2>{{$g.TitleView}}</h2></div>
 {{/* Why these models are compared together. */}}
-<p class="cmpwhy"><strong>Why this group:</strong> {{$g.Why}}</p>
+<p class="cmpwhy"><strong>{{t $.Lang "cmp.why"}}</strong> {{$g.Why}}</p>
 {{/* The fastest model of the group, when there is a ranking. */}}
 {{if $g.Headline}}<p><strong>{{$g.Headline}}</strong></p>{{end}}
 {{/* Why there is no ranking, or that the model has no peer. */}}
 {{range $g.Notes}}<p class="muted">{{.}}</p>{{end}}
 {{/* The button that tests every model of this group again; it first asks, and changes nothing by itself. */}}
 {{if $g.Retest}}
-<form method="post" action="/compare/retest" class="cmpretest"><input type="hidden" name="token" value="{{$.Token}}"><input type="hidden" name="title" value="{{$g.Title}}">{{range $g.Retest}}<input type="hidden" name="model" value="{{.}}">{{end}}<button type="submit" class="btn-plain">Re-test this group ({{len $g.Retest}} models)</button> <span class="muted">Adds a new result for each model, with the answer length that older results lack.</span></form>
+<form method="post" action="/compare/retest" class="cmpretest"><input type="hidden" name="token" value="{{$.Token}}"><input type="hidden" name="title" value="{{$g.Title}}">{{range $g.Retest}}<input type="hidden" name="model" value="{{.}}">{{end}}<button type="submit" class="btn-plain">{{tf $.Lang "cmp.retest_btn" (len $g.Retest)}}</button> <span class="muted">{{t $.Lang "cmp.retest_note"}}</span></form>
 {{end}}
 {{/* The scroll box, reachable with Tab so keyboard users can scroll the table sideways. */}}
-<div class="scrollbox" tabindex="0" role="region" aria-label="{{$g.Title}}, scrolls sideways">
+<div class="scrollbox" tabindex="0" role="region" aria-label="{{tf $.Lang "cmp.scrolls" $g.TitleView}}">
 <table class="models comparetable">
 {{/* The column headings, each with its help bubble; the first stays in view. */}}
 <thead><tr>{{range $i, $c := $g.Cols}}<th scope="col"{{if eq $i 0}} class="stickycol"{{end}}>{{template "tipbox" $c}}</th>{{end}}</tr></thead>
@@ -68,28 +69,28 @@
 </div>
 {{end}}
 {{/* How to read the figures. */}}
-<h2>How to read this</h2>
+<h2>{{t $.Lang "cmp.read_this"}}</h2>
 <ul>
 {{range .Notes}}<li>{{.}}</li>{{end}}
 </ul>
 {{/* The method: every answer carries numbers that point to the reference list. */}}
-<h2 id="how">How and why this comparison was done</h2>
+<h2 id="how">{{t $.Lang "cmp.how_h"}}</h2>
 <table class="settingtable">
-<thead><tr><th scope="col">Question</th><th scope="col">Answer</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "cmp.col_q"}}</th><th scope="col">{{t $.Lang "cmp.col_a"}}</th></tr></thead>
 <tbody>
 {{range .How}}
-<tr><th scope="row">{{.Question}}</th><td data-label="Answer">{{.Answer}}</td></tr>
+<tr><th scope="row">{{.Question}}</th><td data-label="{{t $.Lang "cmp.col_a"}}">{{.Answer}}</td></tr>
 {{end}}
 </tbody>
 </table>
 {{/* The references: the sources the method is based on, each opened and read. */}}
-<h2 id="references">References</h2>
+<h2 id="references">{{t $.Lang "cmp.refs"}}</h2>
 <ol class="cmprefs">
 {{range .Refs}}
-<li id="ref{{.N}}">[{{.N}}] {{.Authors}}. <em>{{.Title}}</em>. {{.Where}}. <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.URL}}<span class="sr-only"> (opens in a new window)</span></a> Used here for: {{.Used}}</li>
+<li id="ref{{.N}}">[{{.N}}] {{.Authors}}. <em>{{.Title}}</em>. {{.Where}}. <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.URL}}<span class="sr-only">{{t $.Lang "cmp.newwin"}}</span></a> {{t $.Lang "cmp.used"}} {{.Used}}</li>
 {{end}}
 </ol>
-<p class="muted">The addresses were opened and read on {{.RefsChecked}}. A web page can change or disappear later.</p>
+<p class="muted">{{tf $.Lang "cmp.checked" .RefsChecked}}</p>
 {{end}}
 {{/* The full notice. */}}
 <h2 id="notice">{{.NoticeTitle}}</h2>
@@ -99,7 +100,7 @@
 {{/* Where the figures come from. */}}
 {{if .SaveNote}}<p class="muted">{{.SaveNote}}</p>{{end}}
 {{/* The way back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* End of the panel. */}}
 </section>
 {{/* End of the content. */}}

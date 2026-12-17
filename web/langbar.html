@@ -1,0 +1,23 @@
+{{/* The language switch for the pages other than the main page: three flag buttons in one small form, placed beside the round back arrow. The argument carries the language, the page token and the page to return to. */}}
+{{define "langbar"}}
+{{/* One form; it sends the choice to the monitor, which saves it in a cookie and returns to the page named in "back". */}}
+<form class="langform langform-sub" method="post" action="/language" role="group" aria-label="{{t .Lang "lang.label"}}">
+{{/* The page token proves the form comes from this monitor. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* The page to return to afterwards. */}}
+<input type="hidden" name="back" value="{{.Back}}">
+{{/* One flag button per language; the current one is marked for screen readers and drawn with a ring. */}}
+{{range langs}}
+{{/* The area that opens the help bubble. */}}
+<span class="tipbox">
+{{/* The button: the flag is decoration, the label carries the language name. */}}
+<button type="submit" name="lang" value="{{.Code}}" class="flagbtn{{if eq .Code $.Lang}} flagbtn-on{{end}}"{{if eq .Code $.Lang}} aria-current="true"{{end}} aria-label="{{t $.Lang "lang.label"}}: {{.Name}}{{if eq .Code $.Lang}} ({{t $.Lang "lang.current"}}){{end}}" aria-describedby="tiplang-{{.Code}}">{{flag .Code}}</button>
+{{/* The bubble. */}}
+<span class="tip tip-icon" role="tooltip" id="tiplang-{{.Code}}">{{t $.Lang "lang.label"}}: {{.Name}}</span>
+{{/* End of the flag box. */}}
+</span>
+{{/* End of the flag list. */}}
+{{end}}
+{{/* End of the form. */}}
+</form>
+{{end}}

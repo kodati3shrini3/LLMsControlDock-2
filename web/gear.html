@@ -1,14 +1,14 @@
 {{/* Settings page template: one page with several versions, chosen by Kind. The comments are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
 {{/* Fit the page to the width of the screen on phones. */}}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{/* The title shown on the browser tab. */}}
-<title>Model settings - LLMsControlDock</title>
+<title>{{t $.Lang "gear.title"}} - LLMsControlDock</title>
 {{/* Our one stylesheet. */}}
 <link rel="stylesheet" href="/app.css">
 </head>{{/* end of the head. */}}
@@ -18,19 +18,20 @@
 {{/* A panel that holds the message. */}}
 <section class="panel">
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>Settings for <code>{{.Model}}</code></h1>
+<h1>{{t $.Lang "gear.h1"}} <code>{{.Model}}</code></h1>
 {{/* Version 1: the settings and the form. */}}
 {{if eq .Kind "settings"}}
 {{/* A general note when values were refused. */}}
 {{if .Problem}}
 {{/* The note, with a symbol and a bold lead, so colour is never the only signal. */}}
-<p class="warn" role="alert"><strong>⚠ Not saved.</strong> {{.Problem}}</p>
+<p class="warn" role="alert"><strong>⚠ {{t $.Lang "gear.not_saved"}}</strong> {{.Problem}}</p>
 {{/* End of the problem note. */}}
 {{end}}
 {{/* What these settings are. */}}
-<p class="muted">{{template "tipbox" .Tips.saved}}: these settings are stored inside the model in Ollama, so every program that loads it without a value of its own uses them. The model must not be loaded now. Leave a setting empty to leave it as it is; a saved setting can be changed but never emptied.</p>
+<p class="muted">{{template "tipbox" .Tips.saved}}{{t $.Lang "gear.intro"}}</p>
 {{/* The form goes to the review step, which changes nothing yet. */}}
 <form method="post" action="/gear/review">
 {{/* The page token proves the form comes from this monitor. */}}
@@ -40,7 +41,7 @@
 {{/* The table of all settings, one row each. */}}
 <table class="settingtable">
 {{/* The column headings, three with their help bubbles. */}}
-<thead><tr><th scope="col">Inference parameters</th><th scope="col">{{template "tipbox" .Tips.default}}</th><th scope="col">{{template "tipbox" .Tips.saved}}</th><th scope="col">New value</th><th scope="col">{{template "tipbox" .Tips.range}}</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "gear.col_params"}}</th><th scope="col">{{template "tipbox" .Tips.default}}</th><th scope="col">{{template "tipbox" .Tips.saved}}</th><th scope="col">{{t $.Lang "gear.col_new"}}</th><th scope="col">{{template "tipbox" .Tips.range}}</th></tr></thead>
 {{/* The body. */}}
 <tbody>
 {{/* One row for each setting; the dollar sign reaches the page-level values from inside the loop. */}}
@@ -50,11 +51,11 @@
 {{/* The setting's name with its help bubble. */}}
 <th scope="row">{{template "tipbox" .Tip}}</th>
 {{/* Ollama's own default. */}}
-<td data-label="Ollama's default">{{.Default}}</td>
+<td data-label="{{t $.Lang "gear.lbl_default"}}">{{.Default}}</td>
 {{/* What the model has saved now. */}}
-<td data-label="Set in the model">{{.Saved}}</td>
+<td data-label="{{t $.Lang "gear.lbl_saved"}}">{{.Saved}}</td>
 {{/* The field, or the reason there is none. */}}
-<td data-label="New value">
+<td data-label="{{t $.Lang "gear.col_new"}}">
 {{/* A refusal for this setting, first. */}}
 {{if .Problem}}
 {{/* The reason, with a symbol. */}}
@@ -70,15 +71,15 @@
 {{/* No safe limit known: no field. */}}
 {{if not .Editable}}
 {{/* Say why. */}}
-<span class="muted">cannot be changed: Ollama does not report this model's maximum context size</span>
+<span class="muted">{{t $.Lang "gear.cannot"}}</span>
 {{/* The stop words are a box with one word per line. */}}
 {{else if eq .Kind "list"}}
 {{/* The box; a saved list can never be emptied. */}}
-<textarea class="stopfield{{if not .HasSaved}} notset{{end}}" name="s_{{.Key}}" rows="3" cols="24" maxlength="2000" aria-label="{{.Heading}} for {{$.Model}}, one per line"{{if .HasSaved}} required{{end}}>{{.Typed}}</textarea>
+<textarea class="stopfield{{if not .HasSaved}} notset{{end}}" name="s_{{.Key}}" rows="3" cols="24" maxlength="2000" aria-label="{{tf $.Lang "gear.aria_list" .Heading $.Model}}"{{if .HasSaved}} required{{end}}>{{.Typed}}</textarea>
 {{/* Numbers get a number field with the browser's own range check; the monitor checks again. */}}
 {{else}}
 {{/* The field; the suggestions belong to the context size only. */}}
-<input class="numfield{{if not .HasSaved}} notset{{end}}" name="s_{{.Key}}" type="number" inputmode="decimal" min="{{.InMin}}" max="{{.InMax}}" step="{{.Step}}" aria-label="{{.Heading}} for {{$.Model}}" value="{{.Typed}}"{{if .HasSaved}} required{{end}}{{if .Presets}} list="presets"{{end}}>
+<input class="numfield{{if not .HasSaved}} notset{{end}}" name="s_{{.Key}}" type="number" inputmode="decimal" min="{{.InMin}}" max="{{.InMax}}" step="{{.Step}}" aria-label="{{tf $.Lang "gear.aria_num" .Heading $.Model}}" value="{{.Typed}}"{{if .HasSaved}} required{{end}}{{if .Presets}} list="presets"{{end}}>
 {{/* The suggestions for the context size. */}}
 {{if .Presets}}<datalist id="presets">{{range .Presets}}<option value="{{.}}"></option>{{end}}</datalist>{{end}}
 {{/* End of the field choice. */}}
@@ -86,7 +87,7 @@
 {{/* End of the field cell. */}}
 </td>
 {{/* The allowed values. */}}
-<td data-label="Allowed values">{{.Range}}</td>
+<td data-label="{{t $.Lang "gear.lbl_range"}}">{{.Range}}</td>
 {{/* End of the row. */}}
 </tr>
 {{/* End of the row loop. */}}
@@ -98,25 +99,25 @@
 {{/* Settings saved in the model that this page does not edit. */}}
 {{if .Others}}
 {{/* They are kept as they are. */}}
-<p class="muted">Also saved in the model and kept as they are: {{range $i, $o := .Others}}{{if $i}}, {{end}}<code>{{$o}}</code>{{end}}.</p>
+<p class="muted">{{t $.Lang "gear.others"}} {{range $i, $o := .Others}}{{if $i}}, {{end}}<code>{{$o}}</code>{{end}}.</p>
 {{/* End of the other settings. */}}
 {{end}}
 {{/* The button. */}}
-<p><button type="submit" class="btn-load">Review the changes</button></p>
+<p><button type="submit" class="btn-load">{{t $.Lang "gear.review_btn"}}</button></p>
 {{/* End of the form. */}}
 </form>
 {{/* A pointer to the other setting. */}}
-<p class="muted">How long a model stays loaded is chosen on the Load page each time you load it.</p>
+<p class="muted">{{t $.Lang "gear.load_hint"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 2: the review step. */}}
 {{else if eq .Kind "review"}}
 {{/* The warning, with a symbol and a bold lead. */}}
-<p class="warn"><strong>⚠ This changes the model itself.</strong> Every program that loads this model without a value of its own will use the new values.</p>
+<p class="warn"><strong>⚠ {{t $.Lang "gear.rev_lead"}}</strong> {{t $.Lang "gear.rev_warn"}}</p>
 {{/* The changes only. */}}
 <table class="settingtable">
 {{/* The headings. */}}
-<thead><tr><th scope="col">Inference parameters</th><th scope="col">Now</th><th scope="col">After saving</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "gear.col_params"}}</th><th scope="col">{{t $.Lang "gear.col_now"}}</th><th scope="col">{{t $.Lang "gear.col_after"}}</th></tr></thead>
 {{/* The body. */}}
 <tbody>
 {{/* One row for each change. */}}
@@ -132,11 +133,11 @@
 {{/* What is and is not affected. */}}
 <ul>
 {{/* Memory. */}}
-<li>A bigger context size needs more memory when the model loads; a smaller one needs less.</li>
+<li>{{t $.Lang "gear.rev_mem"}}</li>
 {{/* The weights stay. */}}
-<li>The model's weights are not changed, and every setting not listed above is kept.</li>
+<li>{{t $.Lang "gear.rev_weights"}}</li>
 {{/* No removal. */}}
-<li>You can change a setting again later, but a saved setting cannot be removed.</li>
+<li>{{t $.Lang "gear.rev_noremove"}}</li>
 {{/* End of the list. */}}
 </ul>
 {{/* The two choices side by side. */}}
@@ -150,21 +151,21 @@
 {{/* The values to save. */}}
 {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
 {{/* The Yes button. */}}
-<button type="submit" class="btn-load">Yes, save them into the model</button>
+<button type="submit" class="btn-load">{{t $.Lang "gear.yes_save"}}</button>
 {{/* End of the Yes form. */}}
 </form>
 {{/* The Cancel link simply goes back; nothing was changed. */}}
-<a class="btn-plain" href="/">Cancel, do not change</a>
+<a class="btn-plain" href="/">{{t $.Lang "gear.cancel"}}</a>
 {{/* End of the choices. */}}
 </div>
 {{/* Version 3: saved and checked. */}}
 {{else if eq .Kind "done"}}
 {{/* Say so; it was checked afterwards. */}}
-<p><strong>Saved.</strong> Ollama now reports these values for this model, and every other saved setting is unchanged (both checked).</p>
+<p><strong>{{t $.Lang "gear.done_lead"}}</strong> {{t $.Lang "gear.done_text"}}</p>
 {{/* The values. */}}
 <table class="settingtable">
 {{/* The headings. */}}
-<thead><tr><th scope="col">Inference parameters</th><th scope="col">Saved now</th></tr></thead>
+<thead><tr><th scope="col">{{t $.Lang "gear.col_params"}}</th><th scope="col">{{t $.Lang "gear.col_saved_now"}}</th></tr></thead>
 {{/* The body. */}}
 <tbody>
 {{/* One row for each change. */}}
@@ -178,41 +179,41 @@
 {{/* End of the table. */}}
 </table>
 {{/* What happens next. */}}
-<p class="muted">The next load of this model uses them. After loading, the Loaded table shows the context size actually used.</p>
+<p class="muted">{{t $.Lang "gear.done_next"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 4: nothing differs from what is saved. */}}
 {{else if eq .Kind "nochange"}}
 {{/* Say so. */}}
-<p>Nothing to change: the values you entered are already what the model has saved, or the fields were left empty.</p>
+<p>{{t $.Lang "gear.nochange"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 5: the model is loaded. */}}
 {{else if eq .Kind "loaded"}}
 {{/* Say what to do. */}}
-<p>This model is loaded now, and a loaded model keeps the settings it was loaded with. Unload it first, then change its settings.</p>
+<p>{{t $.Lang "gear.loaded"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 6: the model is not installed. */}}
 {{else if eq .Kind "notinstalled"}}
 {{/* Say so. */}}
-<p>This model is not installed, so it has no settings to change.</p>
+<p>{{t $.Lang "gear.notinst"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 7: Ollama accepted the change but reports something else. */}}
 {{else if eq .Kind "mismatch"}}
 {{/* Say exactly what is known and what is not. */}}
-<p><strong>Please check.</strong> {{.Detail}}</p>
+<p><strong>{{t $.Lang "gear.check_lead"}}</strong> {{.Detail}}</p>
 {{/* What Ollama reports. */}}
-<p class="muted">Open the settings again to see what Ollama reports now.</p>
+<p class="muted">{{t $.Lang "gear.reopen"}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* Version 8: something went wrong. */}}
 {{else}}
 {{/* Say what went wrong, in the plain words the program already uses. */}}
-<p><strong>Could not do this.</strong> {{.Detail}}</p>
+<p><strong>{{t $.Lang "gear.err"}}</strong> {{.Detail}}</p>
 {{/* A link back. */}}
-<p><a class="btn-plain" href="/">Back to the monitor</a></p>
+<p><a class="btn-plain" href="/">{{t $.Lang "common.back"}}</a></p>
 {{/* End of the versions. */}}
 {{end}}
 {{/* End of the panel. */}}

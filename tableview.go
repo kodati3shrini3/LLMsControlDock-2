@@ -18,6 +18,8 @@ type tipView struct {
 	ID string
 	// Plain, Example, Decide and AlsoKnown are the four parts from tooltips.go.
 	Plain, Example, Decide, AlsoKnown string
+	// LblExample, LblDecide and LblAlso are the labels in front of the parts; empty means the English labels.
+	LblExample, LblDecide, LblAlso string
 } // end of tipView
 
 // columnView is one column heading.

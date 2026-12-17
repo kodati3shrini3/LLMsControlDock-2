@@ -51,6 +51,8 @@ type pageData struct {
 	TableError string
 	// Theme is the saved choice, light or dark; empty means follow the system.
 	Theme string
+	// Lang is the chosen language code (en, de or fr); the template uses it for every translated text.
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// CompanyName is the developer's company, shown under the title and in the footer bar.
@@ -133,7 +135,8 @@ func newWebHandler(addr ollamaAddress, timeout time.Duration) http.Handler {
 // newWebHandlerWith builds the web interface around a monitor that main may have started in the background.
 func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) http.Handler {
 	// Read the template once; Must stops the program at start-up if the template is broken, which a test would catch first.
-	page := template.Must(template.New("index").Parse(indexTemplateText))
+	// The i18n functions (t, tf, flag, langs) must be registered before the template text is parsed.
+	page := template.Must(template.New("index").Funcs(i18nFuncs).Parse(indexTemplateText))
 	// The help bubble of the panel heading never changes, so build it once.
 	healthTip := makeTip("tip-health", "API health")
 	// The event log of changes also lives as long as the monitor runs.
@@ -152,6 +155,8 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 	mux.HandleFunc("POST /theme", themeHandler(token))
 	// Route: a POST request for "/textsize" saves the chosen text size in a cookie (the checks are in size.go).
 	mux.HandleFunc("POST /textsize", sizeHandler(token))
+	// Route: a POST request for "/language" saves the chosen language in a cookie (the checks are in i18n.go).
+	mux.HandleFunc("POST /language", langHandler(token))
 	// The desktop icon: the launcher, and the answer to the first-run question.
 	desktop := desktopIcon{env: mon.denv, dir: mon.store.dir, dataDir: dataRoot()}
 	// An icon made before version 0.31.0 carries the old program name: replace it once (only for someone who chose an icon).
@@ -181,7 +186,7 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 	// Route: a GET request for "/about" shows the read-only About page (see about.go).
 	mux.HandleFunc("GET /about", aboutHandler(token))
 	// Route: a GET request for "/help" shows the Help page with the swimlane diagrams (read-only).
-	mux.HandleFunc("GET /help", helpHandler())
+	mux.HandleFunc("GET /help", helpHandler(token))
 	// Route: a POST request for "/about/estimate" runs the System check, measures this program and saves the estimate.
 	mux.HandleFunc("POST /about/estimate", selfEstimateHandler(token))
 	// Make the two Settings handlers: the first shows the page, the second saves the form (see settingspage.go).
@@ -352,6 +357,8 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 			Reason: res.Reason,
 			// The saved theme choice, from the cookie; empty means follow the system.
 			Theme: themeFromRequest(r),
+			// The saved language, from the cookie; English when none was chosen.
+			Lang: langFromRequest(r),
 			// The saved text size, from the cookie; empty means the browser's own size.
 			Size: sizeFromRequest(r),
 			// The company name, tagline and AI line.
@@ -442,6 +449,8 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 		data.ChartsTip = chartsTip
 		// The loaded models with their memory, from the same lists the event log used.
 		data.Memory = buildMemory(evLoaded, res.Online, listsOK, now)
+		// Translate the texts that Go code built in English (the table, the bubbles, the sources); English is left as it is.
+		data.localize()
 		// Build the whole page in memory first, so a template error produces a clean 500 and not a half page.
 		var buf bytes.Buffer
 		// Run the template.

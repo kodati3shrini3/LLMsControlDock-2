@@ -462,30 +462,65 @@ func wrapText(s string, width int) []string {
 	return lines
 } // end of wrapText
 
-// buildHelpTopic works out where every lane, box, line of text and arrow goes.
+// buildHelpTopic works out where every lane, box, line of text and arrow goes, in English.
 func buildHelpTopic(t helpTopic) helpTopicView {
+	// The English lanes and words.
+	return buildHelpTopicIn(t, helpLanes, defaultLang)
+} // end of buildHelpTopic
+
+// helpBoxHeight is the height of a box that holds this many lines: the standard box for up to three lines, a taller one for more (translated sentences can be longer).
+func helpBoxHeight(lines int) int {
+	// Up to the usual number of lines the standard box is enough.
+	if lines <= helpMaxLines {
+		// The standard height.
+		return helpBoxH
+	} // end of the standard case
+	// Every extra line needs its own height.
+	return helpBoxH + (lines-helpMaxLines)*16
+} // end of helpBoxHeight
+
+// buildHelpTopicIn works out where every lane, box, line of text and arrow goes, with the lane names and the sentence for screen readers in the given language; the topic's own texts must already be in that language.
+func buildHelpTopicIn(t helpTopic, lanes []string, lang string) helpTopicView {
 	// The basic facts.
-	v := helpTopicView{ID: t.ID, Title: t.Title, Intro: t.Intro, Width: helpLaneW * len(helpLanes), Guide: fillGuide(t.Guide)}
+	v := helpTopicView{ID: t.ID, Title: t.Title, Intro: t.Intro, Width: helpLaneW * len(lanes), Guide: fillGuide(t.Guide)}
 	// A guide has no diagram, so nothing more is worked out.
 	if len(t.Guide) > 0 {
 		// The finished view.
 		return v
 	} // end of the guide check
-	// The height: the header, a margin, and every step with its gap.
+	// The margin above the first box: the header and a gap.
 	top := helpHeaderH + 14
+	// The words of every box first, because the height of a box depends on how many lines its words need.
+	wrapped := make([][]string, len(t.Steps))
+	// Go through the steps.
+	for i, s := range t.Steps {
+		// The words, with the step number in front.
+		wrapped[i] = wrapText(fmt.Sprintf("%d. %s", i+1, s.Text), helpWrap)
+	} // end of the wrap loop
+	// Where each box starts, and the total height.
+	tops := make([]int, len(t.Steps))
+	// The running position.
+	y := top
+	// Go through the steps again.
+	for i := range t.Steps {
+		// This box starts here.
+		tops[i] = y
+		// The next one starts after this box and a gap.
+		y += helpBoxHeight(len(wrapped[i])) + helpGap
+	} // end of the position loop
 	// The total height.
-	v.Height = top + len(t.Steps)*(helpBoxH+helpGap)
+	v.Height = y
 	// The lanes.
-	for i, name := range helpLanes {
+	for i, name := range lanes {
 		// One lane.
 		v.Lanes = append(v.Lanes, helpLaneView{Name: name, X: i * helpLaneW, W: helpLaneW, NameX: i*helpLaneW + helpLaneW/2, NameY: 23, Odd: i%2 == 1})
 	} // end of the lane loop
 	// The steps.
 	for i, s := range t.Steps {
 		// The box: centred in its lane.
-		b := helpBox{X: s.Lane*helpLaneW + (helpLaneW-helpBoxW)/2, Y: top + i*(helpBoxH+helpGap), W: helpBoxW, H: helpBoxH}
-		// The words, with the step number in front.
-		for j, line := range wrapText(fmt.Sprintf("%d. %s", i+1, s.Text), helpWrap) {
+		b := helpBox{X: s.Lane*helpLaneW + (helpLaneW-helpBoxW)/2, Y: tops[i], W: helpBoxW, H: helpBoxHeight(len(wrapped[i]))}
+		// The words.
+		for j, line := range wrapped[i] {
 			// One line, centred in the box.
 			b.Lines = append(b.Lines, helpLine{X: b.X + b.W/2, Y: b.Y + 21 + j*16, Text: line})
 		} // end of the line loop
@@ -494,7 +529,7 @@ func buildHelpTopic(t helpTopic) helpTopicView {
 			// Where it starts: the middle of the bottom edge.
 			x1, y1 := b.X+b.W/2, b.Y+b.H
 			// Where it ends: the middle of the next box's top edge.
-			x2, y2 := t.Steps[i+1].Lane*helpLaneW+helpLaneW/2, top+(i+1)*(helpBoxH+helpGap)
+			x2, y2 := t.Steps[i+1].Lane*helpLaneW+helpLaneW/2, tops[i+1]
 			// The same lane: straight down.
 			if x1 == x2 {
 				// A vertical line.
@@ -507,18 +542,28 @@ func buildHelpTopic(t helpTopic) helpTopicView {
 		// Keep the box.
 		v.Boxes = append(v.Boxes, b)
 		// And the list item.
-		v.List = append(v.List, helpListItem{Lane: helpLanes[s.Lane], Text: s.Text})
+		v.List = append(v.List, helpListItem{Lane: lanes[s.Lane], Text: s.Text})
 	} // end of the step loop
 	// The sentence for screen readers.
-	v.Description = fmt.Sprintf("Swimlane diagram with %d lanes (%s) and %d numbered steps from top to bottom; the same steps are listed below it.", len(helpLanes), strings.Join(helpLanes, ", "), len(t.Steps))
+	if lang == defaultLang {
+		// English, as it always was.
+		v.Description = fmt.Sprintf("Swimlane diagram with %d lanes (%s) and %d numbered steps from top to bottom; the same steps are listed below it.", len(lanes), strings.Join(lanes, ", "), len(t.Steps))
+	} else {
+		// The catalogue form.
+		v.Description = trf(lang, "help.desc", len(lanes), strings.Join(lanes, ", "), len(t.Steps))
+	} // end of the language check
 	// The finished view.
 	return v
-} // end of buildHelpTopic
+} // end of buildHelpTopicIn
 
 // helpPage is what the Help template needs.
 type helpPage struct {
 	// Theme is the saved colour theme, or empty to follow the system.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
+	// Token is the page token of this monitor; the language switch needs it.
+	Token string
 	// Size is the saved text size, or empty for the browser's own size.
 	Size string
 	// Topics are the topics to show.
@@ -526,20 +571,24 @@ type helpPage struct {
 } // end of helpPage
 
 // helpHandler builds the handler of the read-only Help page; it changes nothing and needs no token.
-func helpHandler() http.HandlerFunc {
+func helpHandler(token string) http.HandlerFunc {
 	// Read the template once; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("help").Parse(helpTemplateText))
-	// The topics are fixed, so their drawings are worked out once.
-	var topics []helpTopicView
-	// Each topic.
-	for _, t := range helpTopics {
-		// Its drawing.
-		topics = append(topics, buildHelpTopic(t))
-	} // end of the topic loop
+	page := template.Must(template.New("help").Funcs(i18nFuncs).Parse(helpTemplateText + langbarTemplateText))
+	// The topics are fixed, so their drawings are worked out once for each language.
+	views := map[string][]helpTopicView{}
+	// Each language.
+	for _, l := range supportedLangs {
+		// Its drawings.
+		views[l.Code] = buildHelpViews(l.Code)
+	} // end of the language loop
 	// The handler itself.
 	return func(w http.ResponseWriter, r *http.Request) {
 		// The topic asked to be shown open, for example by the link on the Performance page; only a known name is used, nothing is echoed.
 		want := r.URL.Query().Get("topic")
+		// The language of this request.
+		lang := langFromRequest(r)
+		// The drawings of that language.
+		topics := views[lang]
 		// A copy of the topics for this request, so the shared list is never changed.
 		shown := make([]helpTopicView, len(topics))
 		// Copy them.
@@ -550,7 +599,7 @@ func helpHandler() http.HandlerFunc {
 			shown[i].Open = shown[i].ID == want
 		} // end of the open loop
 		// What the template shows.
-		data := helpPage{Theme: themeFromRequest(r), Size: sizeFromRequest(r), Topics: shown}
+		data := helpPage{Theme: themeFromRequest(r), Lang: lang, Token: token, Size: sizeFromRequest(r), Topics: shown}
 		// Build the page in memory first, so a template error produces a clean 500 and not a half page.
 		var buf bytes.Buffer
 		// Run the template.

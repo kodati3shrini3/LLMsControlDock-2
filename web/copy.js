@@ -9,6 +9,8 @@
   }
   // The invisible message that screen readers announce after a click.
   var live = document.getElementById('copystatus');
+  // The words the page wrote for this language into the status line; the English words below are the fallback.
+  var words = live ? live.dataset : {};
   // How long the button shows its answer ("Copied"), in milliseconds.
   var SHOW_MS = 2000;
   // Copy the old way: select the text in a hidden box and use the browser's copy command; this also works when the page is opened from another computer, where the newer clipboard function is not offered.
@@ -82,12 +84,12 @@
         // Show the answer inside the button.
         if (label) {
           // Copied, or a short failure word.
-          label.textContent = ok ? 'Copied' : 'Copy failed';
+          label.textContent = ok ? (words.copied || 'Copied') : (words.failed || 'Copy failed');
         }
         // Tell screen readers.
         if (live) {
           // The sentence.
-          live.textContent = ok ? 'Command copied.' : 'Could not copy. Select the command and press Ctrl+C.';
+          live.textContent = ok ? (words.liveOk || 'Command copied.') : (words.liveFail || 'Could not copy. Select the command and press Ctrl+C.');
         }
         // A second click starts the timer again.
         if (timer) {

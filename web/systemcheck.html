@@ -1,7 +1,7 @@
 {{/* System check pages: the report, the uninstall question and the uninstall result. The comments are template comments, so they never reach the browser. */}}
 <!DOCTYPE html>
 {{/* lang tells screen readers which language the page is written in. */}}
-<html lang="en"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
+<html lang="{{.Lang}}"{{if .Theme}} data-theme="{{.Theme}}"{{end}}{{if .Size}} data-size="{{.Size}}"{{end}}>
 <head>{{/* start of the head. */}}
 {{/* Text encoding. */}}
 <meta charset="utf-8">
@@ -10,7 +10,7 @@
 {{/* Both colour schemes are supported. */}}
 <meta name="color-scheme" content="light dark">
 {{/* The title shown on the browser tab. */}}
-<title>{{if eq .Kind "report"}}System check{{else}}Uninstall{{end}} - LLMsControlDock</title>
+<title>{{if eq .Kind "report"}}{{t $.Lang "main.syscheck"}}{{else}}{{t $.Lang "sc.uninstall"}}{{end}} - LLMsControlDock</title>
 {{/* Our one stylesheet. */}}
 <link rel="stylesheet" href="/app.css">
 </head>{{/* end of the head. */}}
@@ -21,132 +21,133 @@
 {{/* After the monitor has stopped there is nothing to go back to, and on the very first start the monitor opens only through Continue, so those pages have no arrow. */}}
 {{if and (ne .Kind "removed") (not .First)}}
 {{/* The back arrow in the top right corner: a round link to the monitor; it only follows a link and changes nothing. */}}
-<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="Back to the monitor" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">Back to the monitor</span></span>
+{{template "langbar" lbar .Lang .Token "/systemcheck"}}
+<span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{end}}
 {{/* Version 1: the report. */}}
 {{if eq .Kind "report"}}
-<h1>System check</h1>
-<p>LLMsControlDock helps you switch between models while you develop applications, and shows how large language models perform. Here is what this computer offers.</p>
-<h2>This computer</h2>
+<h1>{{t $.Lang "main.syscheck"}}</h1>
+<p>{{t $.Lang "sc.intro"}}</p>
+<h2>{{t $.Lang "sc.this_computer"}}</h2>
 {{/* The facts of this computer; a figure the system did not give says "not reported". */}}
 <table class="settingtable"><tbody>
 {{range .Rows}}<tr><th scope="row">{{.Label}}</th><td>{{range $i, $l := .Lines}}{{if $i}}<br>{{end}}{{$l}}{{end}}{{if .Note}}<br><span class="muted">{{.Note}}</span>{{end}}</td></tr>
 {{end}}</tbody></table>
 <h2>Ollama</h2>
 {{if .Online}}
-<p class="okline"><span class="symbol" aria-hidden="true">&#10004;</span> Ollama was found at <code>{{.Address}}</code>{{if .Version}} (version {{.Version}}){{end}}.</p>
+<p class="okline"><span class="symbol" aria-hidden="true">&#10004;</span> {{t $.Lang "sc.found_at"}} <code>{{.Address}}</code>{{if .Version}} ({{t $.Lang "sc.version"}} {{.Version}}){{end}}.</p>
 {{else}}
-<p class="warn" role="alert"><strong>&#9888;</strong> Ollama was not found at <code>{{.Address}}</code>. <strong>This tool works with Ollama only.</strong> It does not work with other model servers such as vLLM. Install and start Ollama (ollama.com), or set its address under Settings.</p>
+<p class="warn" role="alert"><strong>&#9888;</strong> {{t $.Lang "sc.nf1"}} <code>{{.Address}}</code>. <strong>{{t $.Lang "sc.nf2"}}</strong> {{t $.Lang "sc.nf3"}}</p>
 {{if .Reason}}<p class="muted">{{.Reason}}</p>{{end}}
 {{end}}
 {{/* What this tool needs: the Ollama and Go versions it was tested with, and the systems it was tested on. Dates inside the text name their time zone. */}}
-<h2>What this tool needs</h2>
+<h2>{{t $.Lang "sc.needs"}}</h2>
 <table class="settingtable"><tbody>
 {{/* The lowest Ollama version on which every feature was tested. */}}
-<tr><th scope="row">Ollama, minimum version</th><td><strong>{{.Env.MinOllama}}</strong><br><span class="muted">The lowest version on which every feature of this tool was tested. This is the developer&rsquo;s own testing, not a minimum published by Ollama. Older versions may work in part.</span></td></tr>
+<tr><th scope="row">{{t $.Lang "sc.r_min"}}</th><td><strong>{{.Env.MinOllama}}</strong><br><span class="muted">{{t $.Lang "sc.r_min_note"}}</span></td></tr>
 {{/* Every Ollama version that was tested, with what was seen. */}}
-<tr><th scope="row">Ollama, versions tested</th><td>{{range $i, $l := .Env.Tested}}{{if $i}}<br>{{end}}<strong>{{$l.Label}}</strong>: {{$l.Text}}{{end}}</td></tr>
+<tr><th scope="row">{{t $.Lang "sc.r_tested"}}</th><td>{{range $i, $l := .Env.Tested}}{{if $i}}<br>{{end}}<strong>{{$l.Label}}</strong>: {{$l.Text}}{{end}}</td></tr>
 {{/* The version found on this computer. */}}
-<tr><th scope="row">Ollama, found here</th><td>{{.Env.Found}}</td></tr>
+<tr><th scope="row">{{t $.Lang "sc.r_found"}}</th><td>{{.Env.Found}}</td></tr>
 {{/* Go: not needed to run. */}}
-<tr><th scope="row">Go</th><td>Not needed to run this tool. This program was built with <strong>{{.Env.GoBuilt}}</strong>. The project is developed and tested with Go <strong>{{.Env.GoTested}}</strong>; to build it from source, use the Go version named in the project&rsquo;s <code>go.mod</code> file.</td></tr>
+<tr><th scope="row">Go</th><td>{{t $.Lang "sc.go1"}} <strong>{{.Env.GoBuilt}}</strong>. {{t $.Lang "sc.go2"}} <strong>{{.Env.GoTested}}</strong> {{t $.Lang "sc.go3"}} <code>go.mod</code> {{t $.Lang "sc.go4"}}</td></tr>
 {{/* The six builds and how far each was tested. */}}
-<tr><th scope="row">Systems tested</th><td>{{range $i, $l := .Env.Systems}}{{if $i}}<br>{{end}}<strong>{{$l.Label}}</strong>: {{$l.Text}}{{end}}</td></tr>
+<tr><th scope="row">{{t $.Lang "sc.r_systems"}}</th><td>{{range $i, $l := .Env.Systems}}{{if $i}}<br>{{end}}<strong>{{$l.Label}}</strong>: {{$l.Text}}{{end}}</td></tr>
 </tbody></table>
 {{/* The three verdicts: this Ollama version, this Go version, this system. */}}
 {{template "level" .Env.OllamaVerdict}}
 {{template "level" .Env.GoVerdict}}
 {{template "level" .Env.SystemVerdict}}
-<h2>Against Ollama&rsquo;s published minimums</h2>
+<h2>{{t $.Lang "sc.against"}}</h2>
 {{range .Findings}}
 {{template "level" .}}
 {{end}}
-<p class="muted">Source: {{.Source}}. It states no minimum for processor, memory or graphics memory, so these are shown without a verdict. A model larger than the graphics memory runs partly on the processor and is slower. Anything the system did not report is shown as &ldquo;not reported&rdquo; and is never guessed.</p>
+<p class="muted">{{t $.Lang "sc.source"}} {{.Source}}. {{t $.Lang "sc.source2"}}</p>
 {{/* The two choices side by side, each with its tooltip. */}}
 <div class="choices">
 {{/* Continue: records the answer and opens the monitor. */}}
 <form method="post" action="/systemcheck/continue">
 <input type="hidden" name="token" value="{{.Token}}">
-<span class="tipbox"><button type="submit" class="btn-solid btn-go" aria-describedby="tipcontinue">Continue to the monitor</button><span class="tip" role="tooltip" id="tipcontinue">Open the monitor. This report stays available later under System check, and you will not be asked again.</span></span>
+<span class="tipbox"><button type="submit" class="btn-solid btn-go" aria-describedby="tipcontinue">{{t $.Lang "sc.continue"}}</button><span class="tip" role="tooltip" id="tipcontinue">{{t $.Lang "sc.continue_tip"}}</span></span>
 </form>
 {{/* Uninstall: only goes to the confirmation page; nothing is removed yet. */}}
-<span class="tipbox"><a class="btn-solid btn-danger" href="/uninstall" aria-describedby="tipuninstall">Uninstall this tool</a><span class="tip" role="tooltip" id="tipuninstall">Removes the desktop icon and this program&rsquo;s saved settings, results and history, after you confirm. Your Ollama and its models are not touched. You then delete the program file yourself.</span></span>
+<span class="tipbox"><a class="btn-solid btn-danger" href="/uninstall" aria-describedby="tipuninstall">{{t $.Lang "sc.uninstall_btn"}}</a><span class="tip" role="tooltip" id="tipuninstall">{{t $.Lang "sc.uninstall_tip"}}</span></span>
 </div>
 {{/* The problem dialog: present only when something needs fixing. The script opens it as a modal window; OK closes it with no script, because the button is a form of method dialog. The report above stays on the page. */}}
 {{if .Problems}}
 <dialog id="attention" class="attention" role="alertdialog" aria-labelledby="attentiontitle" aria-describedby="attentionintro">
 <form method="dialog">
-<h2 id="attentiontitle" tabindex="-1" autofocus><span aria-hidden="true">&#9888;</span> Please fix {{if eq (len .Problems) 1}}this problem{{else}}these problems{{end}}</h2>
-<p id="attentionintro">The System check found something that stops this tool from working fully. The steps below come from the vendors&rsquo; own pages. This report stays on the screen after you press OK.</p>
+<h2 id="attentiontitle" tabindex="-1" autofocus><span aria-hidden="true">&#9888;</span> {{if eq (len .Problems) 1}}{{t $.Lang "sc.fix_one"}}{{else}}{{t $.Lang "sc.fix_many"}}{{end}}</h2>
+<p id="attentionintro">{{t $.Lang "sc.fix_intro"}}</p>
 {{range .Problems}}
 <section class="attprob">
 <h3>{{.Title}}</h3>
 <p>{{.Why}}</p>
 {{if .Steps}}<ol>{{range .Steps}}<li>{{.Text}}{{if .Cmd}}<br><code>{{.Cmd}}</code>{{end}}</li>{{end}}</ol>{{end}}
 {{if .NoFix}}<p><strong>{{.NoFix}}</strong></p>{{end}}
-{{if .Links}}<p class="muted">Official pages:</p><ul>{{range .Links}}<li>{{.Text}}: <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.URL}}</a></li>{{end}}</ul>{{end}}
+{{if .Links}}<p class="muted">{{t $.Lang "sc.official"}}</p><ul>{{range .Links}}<li>{{.Text}}: <a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.URL}}</a></li>{{end}}</ul>{{end}}
 </section>
 {{end}}
-<div class="choices"><button type="submit" class="btn-solid">OK</button></div>
+<div class="choices"><button type="submit" class="btn-solid">{{t $.Lang "sc.ok"}}</button></div>
 </form>
 </dialog>
 <script src="/attention.js" defer></script>
 {{end}}
 {{/* Version 2: the uninstall question. */}}
 {{else if eq .Kind "uninstall"}}
-<h1>Uninstall LLMsControlDock</h1>
+<h1>{{t $.Lang "sc.un_h1"}}</h1>
 {{/* After the tool has been in use: the impact, in words, before anything else. */}}
 {{if not .First}}
-<p class="warn" role="alert"><strong>&#9888; This cannot be undone.</strong> Uninstalling permanently deletes what this tool has collected on this computer:</p>
+<p class="warn" role="alert"><strong>&#9888; {{t $.Lang "sc.un_warn1"}}</strong> {{t $.Lang "sc.un_warn2"}}</p>
 <ul>
-<li>your settings (Ollama address, intervals, theme),</li>
-<li>the performance test results and the comparison copies you saved,</li>
-<li>the list of deleted models, and the check history behind the charts,</li>
-<li>the desktop icon,</li>
-<li>the program copy that <code>-install</code> placed, when there is one (it is listed below).</li>
+<li>{{t $.Lang "sc.un_li1"}}</li>
+<li>{{t $.Lang "sc.un_li2"}}</li>
+<li>{{t $.Lang "sc.un_li3"}}</li>
+<li>{{t $.Lang "sc.un_li4"}}</li>
+<li>{{t $.Lang "sc.un_li5a"}} <code>-install</code> {{t $.Lang "sc.un_li5b"}}</li>
 </ul>
-<p>Not touched: Ollama and your models, and a program file you started from anywhere else. The monitor stops when you confirm.</p>
+<p>{{t $.Lang "sc.un_nt"}}</p>
 {{else}}
-<p>No results or settings have been collected yet. Only what is listed below is deleted, and only when you press OK.</p>
-<p class="muted">Not touched: Ollama and your models, and a program file you started from anywhere else than the place <code>-install</code> uses.</p>
+<p>{{t $.Lang "sc.un_first1"}}</p>
+<p class="muted">{{t $.Lang "sc.un_first2a"}} <code>-install</code> {{t $.Lang "sc.un_first2b"}}</p>
 {{end}}
 {{if .Items}}
-<table class="settingtable"><thead><tr><th scope="col">What</th><th scope="col">Where</th></tr></thead><tbody>
+<table class="settingtable"><thead><tr><th scope="col">{{t $.Lang "about.col_what"}}</th><th scope="col">{{t $.Lang "about.col_where"}}</th></tr></thead><tbody>
 {{range .Items}}<tr><th scope="row">{{.What}}</th><td>{{.Where}}</td></tr>
 {{end}}</tbody></table>
 {{else}}
-<p>There is nothing to remove: no desktop icon and no saved folders were found. You can still stop the monitor here and see which program file to delete.</p>
+<p>{{t $.Lang "sc.un_nothing"}}</p>
 {{end}}
 {{/* The word did not match last time. */}}
-{{if .WordWrong}}<p class="warn" role="alert"><strong>&#9888;</strong> The word was not <code>uninstall</code>, so nothing was removed. Type it exactly, or press Cancel.</p>{{end}}
+{{if .WordWrong}}<p class="warn" role="alert"><strong>&#9888;</strong> {{t $.Lang "sc.ww1"}} <code>uninstall</code>, {{t $.Lang "sc.ww2"}}</p>{{end}}
 <form method="post" action="/uninstall/confirm">
 <input type="hidden" name="token" value="{{.Token}}">
 {{/* After use: the typed word; the browser checks it first, and the program checks it again. */}}
 {{if not .First}}
-<p><label for="confirmword"><strong>Type <code>uninstall</code> to confirm</strong></label><br>
-<input id="confirmword" class="wordbox" name="confirm" type="text" required pattern="[Uu][Nn][Ii][Nn][Ss][Tt][Aa][Ll][Ll]" title="Type the word uninstall" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tipword"></p>
-<span class="muted" id="tipword">OK works only when this word is typed exactly (capital letters do not matter).</span>
+<p><label for="confirmword"><strong>{{t $.Lang "sc.type1"}} <code>uninstall</code> {{t $.Lang "sc.type2"}}</strong></label><br>
+<input id="confirmword" class="wordbox" name="confirm" type="text" required pattern="[Uu][Nn][Ii][Nn][Ss][Tt][Aa][Ll][Ll]" title="{{t $.Lang "sc.type_title"}}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tipword"></p>
+<span class="muted" id="tipword">{{t $.Lang "sc.word_note"}}</span>
 {{end}}
 <div class="choices">
 {{/* OK: the real removal, then the monitor stops. */}}
-{{if .Items}}<span class="tipbox"><button type="submit" class="btn-solid btn-danger" aria-describedby="tipyes">OK, uninstall</button><span class="tip" role="tooltip" id="tipyes">Deletes the items above and stops the monitor. This cannot be undone.</span></span>{{else}}<span class="tipbox"><button type="submit" class="btn-solid btn-danger" aria-describedby="tipyes">OK, stop the monitor</button><span class="tip" role="tooltip" id="tipyes">Nothing is deleted. The monitor stops and the program file to delete is shown.</span></span>{{end}}
+{{if .Items}}<span class="tipbox"><button type="submit" class="btn-solid btn-danger" aria-describedby="tipyes">{{t $.Lang "sc.ok_un"}}</button><span class="tip" role="tooltip" id="tipyes">{{t $.Lang "sc.ok_un_tip"}}</span></span>{{else}}<span class="tipbox"><button type="submit" class="btn-solid btn-danger" aria-describedby="tipyes">{{t $.Lang "sc.ok_stop"}}</button><span class="tip" role="tooltip" id="tipyes">{{t $.Lang "sc.ok_stop_tip"}}</span></span>{{end}}
 {{/* The safe choice goes back to the report and changes nothing. */}}
-<span class="tipbox"><a class="btn-plain" href="/systemcheck" aria-describedby="tipno">Cancel</a><span class="tip" role="tooltip" id="tipno">Nothing is removed. You return to the System check.</span></span>
+<span class="tipbox"><a class="btn-plain" href="/systemcheck" aria-describedby="tipno">{{t $.Lang "set.cancel"}}</a><span class="tip" role="tooltip" id="tipno">{{t $.Lang "sc.cancel_tip"}}</span></span>
 </div>
 </form>
 {{/* Version 3: the result. */}}
 {{else}}
-<h1>The monitor has stopped</h1>
+<h1>{{t $.Lang "sc.stopped"}}</h1>
 {{if .Items}}
-<table class="settingtable"><thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Result</th></tr></thead><tbody>
+<table class="settingtable"><thead><tr><th scope="col">{{t $.Lang "about.col_what"}}</th><th scope="col">{{t $.Lang "about.col_where"}}</th><th scope="col">{{t $.Lang "sc.col_result"}}</th></tr></thead><tbody>
 {{range .Items}}<tr><th scope="row">{{.What}}</th><td>{{.Where}}</td><td>{{.Result}}</td></tr>
 {{end}}</tbody></table>
 {{else}}
-<p>There was nothing to remove.</p>
+<p>{{t $.Lang "sc.nothing_removed"}}</p>
 {{end}}
-{{if .ProgramGone}}<p>The program file was the copy that <code>-install</code> placed, and it was removed too.</p>{{else}}<p>To finish, delete the program file yourself (a running program cannot reliably delete itself):</p>
-{{if .Program}}<p><code>{{.Program}}</code></p>{{else}}<p class="muted">The location of the program file could not be found; it is the file you started.</p>{{end}}{{end}}
-<p class="muted">Ollama and its models were not touched.</p>
+{{if .ProgramGone}}<p>{{t $.Lang "sc.gone1"}} <code>-install</code> {{t $.Lang "sc.gone2"}}</p>{{else}}<p>{{t $.Lang "sc.finish"}}</p>
+{{if .Program}}<p><code>{{.Program}}</code></p>{{else}}<p class="muted">{{t $.Lang "sc.noloc"}}</p>{{end}}{{end}}
+<p class="muted">{{t $.Lang "sc.untouched"}}</p>
 {{end}}
 {{/* End of the panel. */}}
 </section>

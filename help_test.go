@@ -85,7 +85,7 @@ func TestHelpPage(t *testing.T) {
 		t.Errorf("POST /help = %d, want 405", res.StatusCode)
 	} // end of the method check
 	// The back arrow and the picture's accessible name.
-	for _, want := range []string{backArrowMarkup, `role="img"`, `<title id="find-llm-svgtitle">`, "The steps in words", `<h1>Help</h1>`} {
+	for _, want := range []string{backArrowRendered, `role="img"`, `<title id="find-llm-svgtitle">`, "The steps in words", `<h1>Help</h1>`} {
 		// Look for it.
 		if !strings.Contains(body, want) {
 			// Report.
@@ -400,10 +400,19 @@ func TestHelpPerformanceGuide(t *testing.T) {
 	} // end of the unknown check
 	// The link that the Performance and Compare pages carry.
 	link := `href="/help?topic=` + helpPerfGuideID + `#` + helpPerfGuideID + `">How to read these results</a>`
+	// The Performance page carries the link with its text taken from the language catalogue; the Compare page still carries it in English.
+	translated := `href="/help?topic=` + helpPerfGuideID + `#` + helpPerfGuideID + `">{{t $.Lang "pf.how_read"}}</a>`
 	// Both templates carry it.
 	for name, text := range map[string]string{"performance": performanceTemplateText, "compare": compareTemplateText} {
+		// The form of the link that this page uses.
+		want := link
+		// The Performance and Compare pages use the catalogue form.
+		if name == "performance" || name == "compare" {
+			// Switch to it.
+			want = translated
+		} // end of the form choice
 		// Look for it.
-		if !strings.Contains(text, link) {
+		if !strings.Contains(text, want) {
 			// Report.
 			t.Errorf("the %s page has no link to the guide", name)
 		} // end of the link check

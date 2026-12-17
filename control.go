@@ -197,6 +197,8 @@ func watchHandler(token string) http.HandlerFunc {
 type controlPage struct {
 	// Theme is the colour scheme asked for in the cookie, or empty.
 	Theme string
+	// Lang is the chosen language code (en, de or fr).
+	Lang string
 	// Size is the saved text size, medium, or empty for the browser's own size.
 	Size string
 	// Token is the page token for the confirm form.
@@ -210,7 +212,7 @@ type controlPage struct {
 // stopHandlers returns the two steps of stopping: the question, and the real stop.
 func stopHandlers(token string) (http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once.
-	page := template.Must(template.New("control").Parse(controlTemplateText))
+	page := template.Must(template.New("control").Funcs(i18nFuncs).Parse(controlTemplateText + langbarTemplateText))
 	// Stop only once, however many times the button is pressed.
 	var once sync.Once
 	// check runs the shared form checks; ok is false when a refusal was already sent.
@@ -245,8 +247,11 @@ func stopHandlers(token string) (http.HandlerFunc, http.HandlerFunc) {
 	show := func(w http.ResponseWriter, r *http.Request, data controlPage) {
 		// What every version needs.
 		data.Theme, data.Token = themeFromRequest(r), token
+		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// The texts built in Go, in the chosen language.
+		data.localize()
 		// Build the page.
 		var buf bytes.Buffer
 		// Run the template.

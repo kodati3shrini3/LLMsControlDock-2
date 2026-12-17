@@ -441,6 +441,14 @@ h2 {
   gap: 1rem;
 } /* end of rule */
 
+/* The title block may shrink and wrap its text, so a longer language (German, French) does not push the controls onto a new row; below about 28rem the blocks still wrap one under the other as before. */
+.headrow > div:first-child {
+  /* Grow to fill the space, shrink when needed, and start from 28rem when deciding whether to wrap. */
+  flex: 1 1 28rem;
+  /* Allow long text inside to wrap instead of forcing the block wider. */
+  min-width: 0;
+} /* end of rule */
+
 /* The last line of the title block leaves no space of its own: the header's gap and the bar below decide the distance, so it is the same 1rem whether the buttons sit beside the title or below it. */
 .headrow #watchline {
   /* No space below the line. */
@@ -3254,3 +3262,86 @@ button.helpclose[hidden] {
   /* A little space before the heading. */
   margin-bottom: 0.9rem;
 } /* end of rule */
+
+/* The language switch: a row of small flag buttons at the top of the right-hand stack. */
+.langform {
+  /* Side by side. */
+  display: flex;
+  /* Centre them vertically. */
+  align-items: center;
+  /* A little space between the flags. */
+  gap: 0.4rem;
+  /* No extra space around the form. */
+  margin: 0;
+} /* end of rule */
+
+/* One flag button: no button box, just the flag with a thin ring. */
+.flagbtn {
+  /* Use the page font (for the focus ring size). */
+  font: inherit;
+  /* A box that holds the flag. */
+  display: inline-flex;
+  /* Centre the flag in it. */
+  align-items: center;
+  /* Centre horizontally. */
+  justify-content: center;
+  /* A little room around the flag, the same for every flag so none moves when another is chosen. */
+  padding: 1px;
+  /* No visible border on the flags that are not in use; the border is there but transparent, so the box keeps its size. */
+  border: 2px solid transparent;
+  /* Slightly rounded corners. */
+  border-radius: 4px;
+  /* No button colour. */
+  background: none;
+  /* A hand cursor. */
+  cursor: pointer;
+  /* The flags that are not chosen are a little dimmed. */
+  opacity: 0.7;
+} /* end of rule */
+
+/* The flag of the language in use: full strength and a clear ring. */
+.flagbtn-on {
+  /* Full colour. */
+  opacity: 1;
+  /* The only flag with a ring: in the text colour, so the language in use is the one with the border. */
+  border-color: var(--text);
+} /* end of rule */
+
+/* Hover and keyboard focus show full strength and a visible ring. */
+.flagbtn:hover, .flagbtn:focus-visible {
+  /* Full colour. */
+  opacity: 1;
+  /* A visible focus ring. */
+  outline: 2px solid var(--text);
+  /* A gap between the ring and the button. */
+  outline-offset: 2px;
+} /* end of rule */
+
+/* The flag picture itself: block so it leaves no gap under it, with a hairline so the white of the French flag shows on a white page. */
+.flag {
+  /* No text gap. */
+  display: block;
+  /* Slightly rounded like its box. */
+  border-radius: 2px;
+} /* end of rule */
+
+/* The language switch on the pages other than the main page: placed against the box, level with the round back arrow and just to its left. */
+.langform-sub {
+  /* Placed against the box, like the back arrow. */
+  position: absolute;
+  /* Level with the back arrow (which is a little taller than a flag). */
+  top: 0.85rem;
+  /* Left of the back arrow: its width (2.4rem), its own margin (1rem) and clear air, so the flags never touch the arrow, even when the page is zoomed out. */
+  right: 4.6rem;
+} /* end of rule */
+
+/* The About card has more room above its heading, so its arrow sits lower; the flags follow it. */
+.aboutcard .langform-sub {
+  /* Lower by the same extra room as the arrow. */
+  top: calc(0.85rem + 0.75rem);
+} /* end of rule */
+
+/* On narrow screens the flags of a sub page sit in their own row under the back arrow instead of over the logo. */
+@media (max-width: 560px) {
+  .langform-sub { position: static; justify-content: flex-end; margin: 3rem 0 0.4rem; }
+}

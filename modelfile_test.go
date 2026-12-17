@@ -2,6 +2,8 @@
 package main
 
 import ( // import lists the packages this test file uses.
+	// regexp removes the language switch before the read-only check.
+	"regexp"
 	// net/http provides requests and status codes.
 	"net/http"
 	// net/url builds form data.
@@ -47,7 +49,10 @@ func TestModelfilePageShowsText(t *testing.T) {
 			t.Errorf("%s: the page allows or contains a script or raw markup", model)
 		} // end of the safety check
 		// There is nothing to type and nothing to submit on this page.
-		if strings.Contains(body, "<form") || strings.Contains(body, "<textarea") || strings.Contains(body, "<input") {
+		// The language switch is the one form allowed here: it only saves the person's language in a cookie and changes nothing in Ollama.
+		rest := langFormRe.ReplaceAllString(body, "")
+		// Everything else must have no form and no field.
+		if strings.Contains(rest, "<form") || strings.Contains(rest, "<textarea") || strings.Contains(rest, "<input") {
 			// Report the problem.
 			t.Errorf("%s: the Modelfile page has a form or a field", model)
 		} // end of the read-only check
@@ -140,3 +145,6 @@ func TestCutTextKeepsCharactersWhole(t *testing.T) {
 		t.Errorf("bad cut: %q %v", got, cut)
 	} // end of the long check
 } // end of TestCutTextKeepsCharactersWhole
+
+// langFormRe matches the language switch form (it holds only hidden fields and flag buttons).
+var langFormRe = regexp.MustCompile(`(?s)<form class="langform langform-sub".*?</form>`)
