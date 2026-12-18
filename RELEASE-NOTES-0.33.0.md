@@ -1,5 +1,7 @@
 # LLMsControlDock 0.33.0: first public release (pre-release)
 
+> **A newer release is available.** Please use the newest release on the [Releases page](https://github.com/kodati3shrini3/LLMsControlDock-2/releases) (0.34.2 on 18 December 2026). This older release stays available for reference.
+
 LLMsControlDock is a small program that watches an [Ollama](https://ollama.com) server and lets you control it from one web page: see which models are loaded, find and manage models, change their settings, test their speed and compare them. It runs on your own computer, needs nothing but Ollama and a web browser, and is one file with no other dependencies (Go standard library only).
 
 Earlier version numbers were development builds and were not published. This is the first release anyone can download, so expect rough edges (see "Known limits").
@@ -57,7 +59,7 @@ sha256sum -c SHA256SUMS --ignore-missing      # macOS: shasum -a 256 -c SHA256SU
 - An automated suite of about 490 tests runs on every change.
 - A 39-check smoke and load test and a 54-check functional regression test (every page and button, checked against Ollama's own API) pass on the developer's test machine. These two are developer tools and are not part of the download.
 - Used by hand on Ubuntu ARM64 and on Windows 11 x86-64.
-- On 2026-11-13 GitHub built the same Go code on six machines (Linux x86-64 and ARM64, Windows x86-64 and ARM64, macOS Apple silicon and Intel). On each, the program started, answered its first page (the System check), showed version 0.33.0 on the About page and answered the Settings page. No Ollama was installed on these machines. [See the run](https://github.com/kodati3shrini3/LLMsControlDock-2/actions/runs/43384050578).
+- On 2026-11-13 GitHub built the same Go code on six machines (Linux x86-64 and ARM64, Windows x86-64 and ARM64, macOS Apple silicon and Intel). On each, the program started, answered its first page (the System check), showed version 0.33.0 on the About page and answered the Settings page. No Ollama was installed on these machines. (That run was deleted on 17 December 2026, when the repository was recreated from cleaned history, so it can no longer be opened).
 - The automated tests passed on Linux x86-64, Linux ARM64 and both macOS systems. On both Windows systems four tests failed (see "Known limits").
 - The files in this release were built on the author's computer. GitHub built the same Go code separately, so its check did not run these exact files.
 

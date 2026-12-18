@@ -1,5 +1,7 @@
 # LLMsControlDock 0.34.1 (pre-release)
 
+> **A newer release is available.** Please use the newest release on the [Releases page](https://github.com/kodati3shrini3/LLMsControlDock-2/releases) (0.34.2 on 18 December 2026). This older release stays available for reference.
+
 LLMsControlDock is a small program that watches an [Ollama](https://ollama.com) server and lets you control it from one web page: see which models are loaded, find and manage models, change their settings, test their speed and compare them. It runs on your own computer, needs nothing but Ollama and a web browser, and is one file with no other dependencies (Go standard library only).
 
 This release builds on 0.34.0 and adds the program's **logo**. Nothing else in how the program works has changed. It is still a pre-release: early software, used by hand on two systems only (see "Known limits").
