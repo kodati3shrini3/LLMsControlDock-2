@@ -1,19 +1,16 @@
-# Check the code on GitHub every time it changes: on every pull request and on every push to main it checks the formatting, runs Go's own checker and runs every test, on Linux x64 only (the cheapest system). It builds nothing for download and never publishes a release; the manual workflow "Build and test (manual, per system)" does the builds for all six systems.
-name: Check (every push to main and every pull request)
+# Check the code on GitHub when a person starts it from the Actions tab: it checks the formatting, runs Go own checker and runs every test, on Linux x64 only (the cheapest system). It never starts by itself, builds nothing for download and never publishes a release; the manual workflow "Build and test (manual, per system)" does the builds for all six systems.
+name: Check (manual)
 
-# When it runs: a pull request (any branch), and a push to main (that is, after a merge). A push to any other branch does not start it by itself, so a branch with an open pull request is not checked twice.
+# When it runs: only when a person presses Run workflow in the Actions tab (or runs: gh workflow run ci.yml). No push and no pull request starts it.
 on:
-  # Any pull request.
-  pull_request:
-  # A push to main only.
-  push:
-    branches: [main]
+  # A person starts it by hand; it never starts by itself.
+  workflow_dispatch:
 
 # The workflow may only read the repository; it has no secrets and no write rights.
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request stops the older run, so no minutes are wasted on an outdated state.
+# A newer manual start on the same branch stops the older run, so no minutes are wasted on an outdated state.
 concurrency:
   # One group for each pull request or branch.
   group: check-${{ github.workflow }}-${{ github.ref }}
