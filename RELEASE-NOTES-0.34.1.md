@@ -12,7 +12,7 @@ This release builds on 0.34.0 and adds the program's **logo**. Nothing else in h
 | About and Help pages | The logo appears above the heading of each page. |
 | Comparison PDF | The report of the model comparison shows the logo at the top of its first page. |
 | README | The README on GitHub starts with the logo (on a white background, so it also reads in GitHub's dark theme). |
-| Behind the scenes | A new GitHub check runs the formatting check, `go vet` and all tests on Linux x64 for every pull request and every push to main. It builds nothing for download and publishes nothing. The manual build for all six systems is unchanged. |
+| Behind the scenes | A new GitHub check runs the formatting check, `go vet` and all tests on Linux x64 for every pull request and every push to main (since 18 December 2026 it starts only by hand from the Actions tab). It builds nothing for download and publishes nothing. The manual build for all six systems is unchanged. |
 
 ## Things to know
 
@@ -56,9 +56,9 @@ To update from an earlier release, follow "Update to a newer release" in the REA
 ## Verified so far
 
 - An automated suite of tests passes on Linux ARM64 for the final code of this release. The new tests cover the logo picture, its place on the monitor, About and Help pages, the white plate, and the logo in the comparison PDF (its pixels, its place on the first page only, and that the text starts under it).
-- The GitHub workflow (go vet, build, start-up check and automated tests on each of the six systems) completed successfully on the final code of this release, commit `c5c8406`: [run 46182831441](https://github.com/kodati3shrini3/LLMsControlDock-2/actions/runs/46182831441). The tests passed on all six systems (Linux, Windows and macOS, each for x86-64 and ARM64 or Apple silicon).
-- The new GitHub check (formatting, go vet and all tests on Linux x64) passed on the pull request of this release and again on main after the merge.
-- The six files in this release were built by that GitHub workflow run (Go 1.27.4) from commit `c5c8406`, and each is listed with its checksum in `SHA256SUMS`. Building the same commit again on Linux ARM64 with Go 1.27.4, for all six systems, from a checkout without git tags (as the GitHub runner makes it) gives files that are byte-identical to the GitHub-built ones. From a clone that has the git tags the files differ, because Go then stamps a different version text into them.
+- The GitHub workflow (go vet, build, start-up check and automated tests on each of the six systems) completed successfully on the final code of this release. The run link and commit ID of that first run no longer exist, because the repository was recreated on 17 December 2026 from cleaned history (the commit IDs changed and the old run history was deleted). The tests passed on all six systems (Linux, Windows and macOS, each for x86-64 and ARM64 or Apple silicon).
+- The earlier runs of the new GitHub check were deleted with the old repository on 17 December 2026; the check can be started by hand from the Actions tab.
+- The six files in this release were rebuilt from the release tag on a local machine after the repository was recreated on 17 December 2026 (the files first built by GitHub were replaced), and each is listed with its checksum in `SHA256SUMS`. Before the repository was recreated, building the same commit again on Linux ARM64 with Go 1.27.4, for all six systems, from a checkout without git tags (as the GitHub runner makes it) gives files that are byte-identical to the GitHub-built ones. From a clone that has the git tags the files differ, because Go then stamps a different version text into them.
 - The logo on the comparison PDF is covered by the automated tests; a real report has not been inspected by hand.
 
 ## Known limits
