@@ -12,6 +12,8 @@ import ( // import lists the packages this test file uses.
 	"fmt"
 	// net/http provides requests and status codes.
 	"net/http"
+	// net/http/httptest starts the local stand-in for the Ollama library.
+	"net/http/httptest"
 	// net/url builds form data.
 	"net/url"
 	// os reads and writes the files of the tests.
@@ -1068,6 +1070,9 @@ func TestMainPagePerformanceIcon(t *testing.T) {
 	} // end of the loaded check
 } // end of TestMainPagePerformanceIcon
 
+// standInLibrary is the address of the local stand-in for the Ollama library, set once for the whole test run.
+var standInLibrary string
+
 // TestMain keeps every test away from the person's real configuration folder.
 func TestMain(m *testing.M) {
 	// A folder for the whole test run.
@@ -1083,8 +1088,19 @@ func TestMain(m *testing.M) {
 	userDataDir, userStateDir = userConfigDir, userConfigDir
 	// The program's own place is not used by the tests, so no test can write a folder next to the test program.
 	executablePath = func() (string, error) { return "", errors.New("not used in tests") }
+	// A stand-in for the public Ollama library on this computer, so that no test ever reaches the real one on the internet; it answers "not found" to everything.
+	guard := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Every name is unknown to the stand-in.
+		http.NotFound(w, r)
+	}))
+	// Point the library check at the stand-in; tests that need a particular answer put their own fake in place and restore this one afterwards.
+	registryBase = guard.URL
+	// Remember it, so a test can check that the address in use is still the stand-in.
+	standInLibrary = guard.URL
 	// Run the tests.
 	code := m.Run()
+	// Stop the stand-in.
+	guard.Close()
 	// Remove the folder.
 	os.RemoveAll(dir)
 	// Leave with the tests' result.
@@ -1127,3 +1143,12 @@ func TestDefaultHistoryPath(t *testing.T) {
 		t.Errorf("memory-only case: %q / %q", got, note)
 	} // end of the memory check
 } // end of TestDefaultHistoryPath
+
+// TestTestsNeverReachTheRealLibrary checks that the library address used by the tests is not the public one, so a test can never send a model name over the internet or depend on it.
+func TestTestsNeverReachTheRealLibrary(t *testing.T) {
+	// The address in use now must be the local stand-in, never the public library.
+	if standInLibrary == "" || registryBase != standInLibrary {
+		// Report it.
+		t.Errorf("the tests would reach the real library: %q", registryBase)
+	} // end of the address check
+} // end of TestTestsNeverReachTheRealLibrary
