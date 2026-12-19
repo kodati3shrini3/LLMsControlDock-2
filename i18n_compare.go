@@ -248,7 +248,7 @@ func (d *comparePage) localize() {
 				cells[k] = localizeCmpCell(d.Lang, c)
 			} // end of the cells
 			// The row with its marks.
-			rows[j] = cmpRow{Cells: cells, Busy: r.Busy}
+			rows[j] = cmpRow{Cells: cells, Busy: r.Busy, Model: r.Model}
 		} // end of the rows
 		// Use the copy.
 		g.Rows = rows

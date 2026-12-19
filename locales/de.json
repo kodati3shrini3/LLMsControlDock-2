@@ -1660,5 +1660,11 @@
  "unload.still_lead": "Noch nicht entladen.",
  "unload.still_text": "Ollama hat die Anfrage angenommen, aber das Modell wird weiterhin als geladen aufgeführt. Es ist möglicherweise mit einer Anfrage beschäftigt. Laden Sie die Überwachungsseite in einem Moment neu, um es zu prüfen.",
  "unload.title": "Ein Modell entladen",
- "unload.yes": "Ja, jetzt entladen"
+ "unload.yes": "Ja, jetzt entladen",
+ "src.label": "Quelle:",
+ "p:Hugging Face": "Hugging Face",
+ "p:Ollama user": "Ollama-Nutzer",
+ "p:Ollama library": "Ollama-Bibliothek",
+ "p:Other source": "Andere Quelle",
+ "src.note": "(aus dem Modellnamen gelesen; ein auf diesem Computer erstelltes Modell sieht gleich aus)"
 }

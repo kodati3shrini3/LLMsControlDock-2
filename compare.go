@@ -38,6 +38,8 @@ type cmpRow struct {
 	Cells []string
 	// Busy is true when the run was made on a busy machine.
 	Busy bool
+	// Model is the real model name (the first cell may carry a note), used to read the source of the model.
+	Model string
 } // end of cmpRow
 
 // howRow is one question of the "How and why" section with its answer; the numbers in brackets point to the reference list.
@@ -375,7 +377,7 @@ func buildCompare(runs []perfRun, skipped int, installed map[string]modelDetails
 		// The rows.
 		for _, m := range g.Models {
 			// One row.
-			v.Rows = append(v.Rows, cmpRow{Busy: m.Run.Busy, Cells: groupRowCells(g, m)})
+			v.Rows = append(v.Rows, cmpRow{Busy: m.Run.Busy, Cells: groupRowCells(g, m), Model: m.Run.Model})
 			// A model Ollama still has can be tested again; one that is gone cannot.
 			if _, still := installed[m.Run.Model]; known && still {
 				// Keep its real name (the shown name may carry a note).

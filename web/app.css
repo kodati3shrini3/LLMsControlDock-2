@@ -3345,3 +3345,17 @@ button.helpclose[hidden] {
 @media (max-width: 560px) {
   .langform-sub { position: static; justify-content: flex-end; margin: 3rem 0 0.4rem; }
 }
+
+/* The source of a model (a link to the model's page): it keeps the colour of the tag line and is underlined, so it still reads as a link. */
+.srclink {
+  /* The colour of the text around it. */
+  color: inherit;
+  /* Underlined, so it is clear that it can be clicked. */
+  text-decoration: underline;
+} /* end of rule */
+
+/* The line under the heading of the Tune and Modelfile pages: a little air below it. */
+.modelsource {
+  /* Space below the line. */
+  margin: 0 0 0.75rem;
+} /* end of rule */

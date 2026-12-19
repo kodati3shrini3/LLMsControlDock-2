@@ -208,6 +208,12 @@ var i18nFuncs = template.FuncMap{
 	"tp": tpH,
 	// langs gives the list of offered languages, for the switch in the header.
 	"langs": func() []langInfo { return supportedLangs },
+	// src gives the source of a model name in the chosen language: {{src .Lang .Model}}.
+	"src": sourceFor,
+	// tagsof bundles the tags with the source for the "tags" part of the main page.
+	"tagsof": tagsOf,
+	// nosrc is the empty source.
+	"nosrc": noSource,
 	// lbar builds the argument of the shared language switch.
 	"lbar": func(lang, token, back string) langBar { return langBar{Lang: lang, Token: token, Back: back} },
 } // end of i18nFuncs

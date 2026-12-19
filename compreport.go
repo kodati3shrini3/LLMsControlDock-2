@@ -114,6 +114,20 @@ func writeComparePDF(p comparePage, when time.Time) []byte {
 			d.keep(60)
 			// The name in bold.
 			d.text(pageSymbols.Replace(r.Cells[0]), 10, true, 0)
+			// The source of the model, with the address of its page when one is known; it is read from the name.
+			if r.Model != "" {
+				// The source in the chosen language.
+				src := sourceFor(p.Lang, r.Model)
+				// The line: the word "Source", the label and the address.
+				line := tr(p.Lang, "src.label") + " " + src.Label
+				// The address, when there is one.
+				if src.URL != "" {
+					// Add it after a dash.
+					line += " - " + src.URL
+				} // end of the address check
+				// Written in the smaller size.
+				d.text(pageSymbols.Replace(line), 8.5, false, 8)
+			} // end of the source check
 			// The other columns as "heading: value".
 			var parts []string
 			// Go through the columns after the name.
@@ -199,7 +213,7 @@ func csvSafe(s string) string {
 } // end of csvSafe
 
 // csvHeader is the header row of the data rows in the CSV, in order.
-var csvHeader = []string{"Group", "Model", "Kind", "Parameters", "Quantization", "Tested on (UTC)", "Answer tokens per second", "Answer characters per second", "Embedding time (s)", "Time to first word (s)", "Total time (s)", "Load time (s)", "Memory used (bytes)", "Share on graphics card (%)", "Machine busy", "Rank in group", "Fair to rank", "Reasons"}
+var csvHeader = []string{"Group", "Model", "Kind", "Parameters", "Quantization", "Tested on (UTC)", "Answer tokens per second", "Answer characters per second", "Embedding time (s)", "Time to first word (s)", "Total time (s)", "Load time (s)", "Memory used (bytes)", "Share on graphics card (%)", "Machine busy", "Rank in group", "Fair to rank", "Reasons", "Source", "Source page"}
 
 // writeCompareCSV writes the comparison as CSV: the short notice first, then the header and one row for each model, then the full notice and the references. The file starts with a UTF-8 mark so spreadsheets read the characters correctly.
 func writeCompareCSV(p comparePage, when time.Time) []byte {
@@ -249,10 +263,12 @@ func writeCompareCSV(p comparePage, when time.Time) []byte {
 				// Not fair.
 				fair = "no"
 			} // end of the fair check
+			// The source of the model in the chosen language, and the address of its page (empty when none is known).
+			src := sourceFor(p.Lang, m.Run.Model)
 			// The row; text cells are guarded against formulas.
 			w.Write([]string{csvSafe(g.Title), csvSafe(m.Name), kind, csvSafe(m.Params), csvSafe(m.Quant), r.Time.UTC().Format("2006-01-02 15:04 UTC"),
 				csvNum(r.AnswerSpeed, 2), csvNum(r.CharSpeed, 2), csvEmbedTime(r), csvNum(r.WarmFirstWordSec, 3), csvNum(r.WarmTotalSec, 3), csvNum(r.ColdLoadSec, 3),
-				fmt.Sprint(r.ModelBytes), gpu, fmt.Sprint(r.Busy), rank, fair, csvSafe(strings.Join(m.Reasons, "; "))})
+				fmt.Sprint(r.ModelBytes), gpu, fmt.Sprint(r.Busy), rank, fair, csvSafe(strings.Join(m.Reasons, "; ")), csvSafe(src.Label), csvSafe(src.URL)})
 		} // end of the model loop
 	} // end of the group loop
 	// The full notice after the data.
