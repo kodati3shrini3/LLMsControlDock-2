@@ -127,10 +127,16 @@ body {
   line-height: 1.5;
   /* Keep the content away from the window edges. */
   margin: 0 auto;
-  /* Limit the line length on very wide screens. */
-  max-width: 80rem;
-  /* Padding that also gives a 16px side gutter on phones. */
-  padding: 1rem;
+  /* The page follows the window: only a very high limit remains, so that an extremely wide screen does not stretch it without end. */
+  max-width: 200rem;
+  /* Padding: 1rem at the top and bottom; at the sides at least 1rem (the gutter on phones), growing with the window up to 4rem on a big screen. */
+  padding: 1rem clamp(1rem, 2.5vw, 4rem);
+} /* end of rule */
+
+/* On every page a paragraph or a list is limited to a comfortable line length, about 100 characters, so only tables, charts and panels use the extra width. */
+body p, body ul, body ol {
+  /* About 100 characters of the page font. */
+  max-width: 100ch;
 } /* end of rule */
 
 /* The main heading. */
@@ -1736,12 +1742,10 @@ html[data-size="medium"] svg[width="22"] {
 } /* end of rule */
 
 
-/* The About card: narrower than the tables so lines stay easy to read. */
+/* The About card: it follows the window like every other page; its paragraphs keep a comfortable line length through the rule for paragraphs. */
 .aboutcard {
-  /* A comfortable reading width. */
-  max-width: 44rem;
-  /* Centred. */
-  margin: 2rem auto;
+  /* Centred, with room above and below; the width is that of the page. */
+  margin: 2rem 0;
   /* More air inside than a normal panel. */
   padding: 1.5rem 1.75rem;
 } /* end of rule */
