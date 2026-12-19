@@ -229,6 +229,8 @@
 <h2 id="events-title"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.EventsTip.ID}}">{{.EventsTip.Title}}</span><span class="tip" role="tooltip" id="{{.EventsTip.ID}}">{{template "tip" .EventsTip}}</span></span></h2>
 {{/* What the log is and is not. */}}
 <p class="muted">{{tf .Lang "main.events_intro" .Events.Started}}{{if gt .Events.Total .Events.Shown}} {{tf .Lang "main.events_showing" .Events.Shown .Events.Total}}{{end}}</p>
+{{/* A hint for the case the log can show: a model that Ollama unloaded early. */}}
+<p class="muted">{{t .Lang "main.events_advice"}}</p>
 {{/* The lines. */}}
 {{if .Events.Rows}}
 <div class="scrollbox" tabindex="0" role="region" aria-label="{{t .Lang "main.events_aria"}}">
@@ -236,7 +238,7 @@
 <thead><tr><th scope="col">{{t .Lang "main.col_time"}}</th><th scope="col">{{t .Lang "main.col_changed"}}</th></tr></thead>
 <tbody>
 {{range .Events.Rows}}
-<tr><td>{{.Time}}</td><td><span class="symbol" aria-hidden="true">{{.Symbol}}</span> {{.Text}}</td></tr>
+<tr><td>{{.Time}}</td><td><span class="symbol" aria-hidden="true">{{.Symbol}}</span> {{.Text}}{{if .Label}} <strong>{{.Label}}</strong> {{.Reason}}{{end}}</td></tr>
 {{end}}
 </tbody>
 </table>

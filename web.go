@@ -139,8 +139,13 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 	page := template.Must(template.New("index").Funcs(i18nFuncs).Parse(indexTemplateText))
 	// The help bubble of the panel heading never changes, so build it once.
 	healthTip := makeTip("tip-health", "API health")
-	// The event log of changes also lives as long as the monitor runs.
-	events := &eventLog{}
+	// The event log of changes also lives as long as the monitor runs; the monitor owns it so that its background check can write to it too.
+	events := mon.events
+	// A monitor built by hand has none: use a log of the page's own.
+	if events == nil {
+		// An empty log.
+		events = &eventLog{}
+	} // end of the log check
 	// The help bubble of its heading never changes either.
 	eventsTip := makeTip("tip-events", "Event log")
 	// The help bubble of the Charts heading.

@@ -163,6 +163,8 @@ type monitor struct {
 	background atomic.Bool
 	// store holds the saved settings (interval, timeout, history length, history file).
 	store *settingsStore
+	// events is the event log; the background check feeds it, and so does every page, so lines are written on time even when no page is open.
+	events *eventLog
 	// denv is the operating system as seen by the desktop icon code; main sets the real one, and it stays "no desktop" in tests.
 	denv desktopEnv
 	// run says how the program was started (listen address and where it came from); main sets it once before serving.
@@ -191,7 +193,7 @@ func newMonitor() *monitor {
 // newMonitorWith builds a monitor that reads its settings from the given store.
 func newMonitorWith(store *settingsStore) *monitor {
 	// Empty counters and an empty history, and the settings.
-	return &monitor{health: &apiHealth{}, hist: &sampleHistory{}, store: store, denv: noDesktopEnv()}
+	return &monitor{health: &apiHealth{}, hist: &sampleHistory{}, store: store, denv: noDesktopEnv(), events: &eventLog{}}
 } // end of newMonitorWith
 
 // timeoutOr is how long one status check waits: the saved value, or def.
@@ -232,6 +234,38 @@ func (m *monitor) pageCheck(res checkResult, now time.Time) healthView {
 	return m.health.view()
 } // end of pageCheck
 
+// watchModels reads the lists of installed and loaded models after a background check and hands them to the event log, so a load or an unload is written when it happens and not when somebody next opens the page.
+func (m *monitor) watchModels(ctx context.Context, base *url.URL, timeout time.Duration, res checkResult) {
+	// Without an event log there is nothing to feed (a monitor built by hand in a test).
+	if m.events == nil {
+		// Done.
+		return
+	} // end of the log check
+	// The lists, empty until they are read.
+	var installed []installedModel
+	// The loaded models, the same way.
+	var loaded []loadedModel
+	// Whether both lists were read.
+	ok := false
+	// Only an online Ollama can be asked.
+	if res.Online {
+		// The installed models first.
+		inst, err := fetchInstalled(ctx, base, timeout)
+		// Only when that worked, the loaded ones.
+		if err == nil {
+			// Read them.
+			ld, err2 := fetchLoaded(ctx, base, timeout)
+			// Both worked.
+			if err2 == nil {
+				// Keep them.
+				installed, loaded, ok = inst, ld, true
+			} // end of the second call
+		} // end of the first call
+	} // end of the online check
+	// Compare with the last check and write a line for each change.
+	m.events.observe(time.Now(), res.Online, res.Version, res.Reason, ok, installed, loaded)
+} // end of watchModels
+
 // start switches the background check on: one check now, then one every interval, until the context ends.
 func (m *monitor) start(ctx context.Context, base *url.URL, timeout, every time.Duration) {
 	// From now on the page does not count its own checks.
@@ -249,7 +283,11 @@ func (m *monitor) start(ctx context.Context, base *url.URL, timeout, every time.
 	// The loop runs on its own.
 	go func() {
 		// One check right away, with the timeout in force now.
-		m.record(checkOllama(ctx, base, m.timeoutOr(timeout)), time.Now())
+		first := checkOllama(ctx, base, m.timeoutOr(timeout))
+		// Count it.
+		m.record(first, time.Now())
+		// And let the event log see the models.
+		m.watchModels(ctx, base, m.timeoutOr(timeout), first)
 		// Then wait, check, wait, check; the interval is read again every round, so a saved change applies at once.
 		for {
 			// Wait for the interval, or for the end of the program.
@@ -261,7 +299,11 @@ func (m *monitor) start(ctx context.Context, base *url.URL, timeout, every time.
 			// The interval has passed.
 			case <-time.After(m.store.get().interval(every)):
 				// Check, with the timeout in force now.
-				m.record(checkOllama(ctx, base, m.timeoutOr(timeout)), time.Now())
+				res := checkOllama(ctx, base, m.timeoutOr(timeout))
+				// Count it.
+				m.record(res, time.Now())
+				// And let the event log see the models.
+				m.watchModels(ctx, base, m.timeoutOr(timeout), res)
 			} // end of the select
 		} // end of the loop
 	}() // end of the goroutine

@@ -90,6 +90,8 @@ func sendJSON(ctx context.Context, method string, base *url.URL, path string, ti
 
 // unloadModel asks Ollama to unload one model now by setting its keep-alive time to 0; it returns which request worked.
 func unloadModel(ctx context.Context, base *url.URL, name string, timeout time.Duration) (string, error) {
+	// Note that this program is the one unloading it, so the event log does not call it an early unload by someone else.
+	ownUnloads.mark(name, time.Now())
 	// Chat and text models are unloaded through /api/generate with no prompt and keep_alive 0 (the documented way).
 	status, err := postJSON(ctx, base, "api/generate", timeout, map[string]any{"model": name, "keep_alive": 0})
 	// No answer at all.

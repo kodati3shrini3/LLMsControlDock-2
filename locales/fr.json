@@ -370,6 +370,7 @@
  "main.events_aria": "Journal des événements, défile latéralement",
  "main.events_intro": "Changements constatés entre deux contrôles, le plus récent en premier. Conservés en mémoire jusqu'à l'arrêt du moniteur. Le moniteur a démarré à %v.",
  "main.events_showing": "Affichage des %v plus récents sur %v.",
+ "main.events_advice": "Charger d'abord le modèle le plus grand peut aider. Ollama peut tout de même décharger un modèle lorsque la mémoire manque.",
  "main.failed": "Échoué",
  "main.failed_checks": "Contrôles échoués :",
  "main.file_aria": "Modelfile de %v",
@@ -1666,5 +1667,10 @@
  "p:Ollama user": "Utilisateur Ollama",
  "p:Ollama library": "Bibliothèque Ollama",
  "p:Other source": "Autre source",
- "src.note": "(lu dans le nom du modèle ; un modèle créé sur cet ordinateur a le même aspect)"
+ "src.note": "(lu dans le nom du modèle ; un modèle créé sur cet ordinateur a le même aspect)",
+ "p:Model unloaded early: %v, about %v before its timer ended.": "Modèle déchargé avant l'heure : %v, environ %v avant la fin du minuteur.",
+ "p:Probable reason:": "Raison probable :",
+ "p:Reason not known to this monitor:": "Ce programme ne connaît pas la raison :",
+ "p:Ollama unloaded it to make room for %v. Ollama does this when it estimates that a new model needs more memory than is free, and its estimate can be much higher than the real use.": "Ollama l'a déchargé pour faire de la place à %v. Ollama le fait lorsqu'il estime qu'un nouveau modèle a besoin de plus de mémoire qu'il n'y en a de libre ; cette estimation peut être bien supérieure à l'usage réel.",
+ "p:Ollama, another app or a command stopped it.": "Ollama, une autre application ou une commande l'a arrêté."
 }

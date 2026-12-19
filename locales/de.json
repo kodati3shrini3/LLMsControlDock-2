@@ -370,6 +370,7 @@
  "main.events_aria": "Ereignisprotokoll, scrollt seitwärts",
  "main.events_intro": "Änderungen zwischen zwei Prüfungen, die neueste zuerst. Sie bleiben im Speicher, bis die Überwachung beendet wird. Die Überwachung wurde um %v gestartet.",
  "main.events_showing": "Angezeigt werden die neuesten %v von %v.",
+ "main.events_advice": "Zuerst das größere Modell zu laden, kann helfen. Ollama kann trotzdem ein Modell entladen, wenn der Speicher knapp ist.",
  "main.failed": "Fehlgeschlagen",
  "main.failed_checks": "Fehlgeschlagene Prüfungen:",
  "main.file_aria": "Modelfile von %v",
@@ -1666,5 +1667,10 @@
  "p:Ollama user": "Ollama-Nutzer",
  "p:Ollama library": "Ollama-Bibliothek",
  "p:Other source": "Andere Quelle",
- "src.note": "(aus dem Modellnamen gelesen; ein auf diesem Computer erstelltes Modell sieht gleich aus)"
+ "src.note": "(aus dem Modellnamen gelesen; ein auf diesem Computer erstelltes Modell sieht gleich aus)",
+ "p:Model unloaded early: %v, about %v before its timer ended.": "Modell vorzeitig entladen: %v, etwa %v vor Ablauf des Timers.",
+ "p:Probable reason:": "Wahrscheinlicher Grund:",
+ "p:Reason not known to this monitor:": "Dieses Programm kennt den Grund nicht:",
+ "p:Ollama unloaded it to make room for %v. Ollama does this when it estimates that a new model needs more memory than is free, and its estimate can be much higher than the real use.": "Ollama hat es entladen, um Platz für %v zu schaffen. Ollama tut das, wenn es schätzt, dass ein neues Modell mehr Speicher braucht, als frei ist; diese Schätzung kann deutlich höher sein als der tatsächliche Verbrauch.",
+ "p:Ollama, another app or a command stopped it.": "Ollama, eine andere App oder ein Befehl hat es gestoppt."
 }

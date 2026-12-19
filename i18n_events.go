@@ -48,6 +48,8 @@ func localizeEvents(lang string, v eventsView) eventsView {
 	for i, r := range v.Rows {
 		// The time and the sentence; the symbol stays.
 		r.Time, r.Text = localizeEventTime(lang, r.Time), localizeFindSentence(lang, r.Text)
+		// The bold lead-in and the reason sentence, when the line has them.
+		r.Label, r.Reason = localizeFindSentence(lang, r.Label), localizeFindSentence(lang, r.Reason)
 		// Keep it.
 		rows[i] = r
 	} // end of the rows

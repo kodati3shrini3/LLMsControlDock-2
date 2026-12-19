@@ -285,6 +285,8 @@ var findSentencePatterns = []string{
 	"Model loaded: %v (%v)",
 	"Model loaded: %v",
 	"Model unloaded: %v",
+	"Model unloaded early: %v, about %v before its timer ended.",
+	"Ollama unloaded it to make room for %v. Ollama does this when it estimates that a new model needs more memory than is free, and its estimate can be much higher than the real use.",
 	"Model installed: %v",
 	"Model removed: %v",
 	"%v loaded",
