@@ -62,7 +62,7 @@
 <tbody>
 {{/* One row for each model. */}}
 {{range $r := $g.Rows}}
-<tr>{{range $i, $c := $r.Cells}}{{if eq $i 0}}<th scope="row" class="stickycol">{{$c}}</th>{{else}}<td>{{$c}}</td>{{end}}{{end}}</tr>
+<tr>{{range $i, $c := $r.Cells}}{{if eq $i 0}}<th scope="row" class="stickycol">{{$c}}{{/* The source of the model, read from its name; a link when the page is known. */}}{{if $r.Model}}<br><span class="muted">{{template "source" (src $.Lang $r.Model)}}</span>{{end}}</th>{{else}}<td>{{$c}}</td>{{end}}{{end}}</tr>
 {{end}}
 </tbody>
 </table>

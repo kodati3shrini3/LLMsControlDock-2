@@ -775,9 +775,9 @@ func TestCompareRoute(t *testing.T) {
 		t.Errorf("%d safe reference links, want %d", n, len(compareReferences))
 	} // end of the link count
 	// The words for screen readers.
-	if n := strings.Count(raw, "(opens in a new window)"); n != len(compareReferences) {
-		// Report it.
-		t.Errorf("%d new-window notes, want %d", n, len(compareReferences))
+	if n := strings.Count(raw, "(opens in a new window)"); n != len(compareReferences)+2 {
+		// Report it (each reference link has one, and so has the source link of each of the two tested models).
+		t.Errorf("%d new-window notes, want %d", n, len(compareReferences)+2)
 	} // end of the screen-reader count
 	// The notice is first: before the first group.
 	if strings.Index(body, "Important notice.") > strings.Index(body, "Chat · Small") {

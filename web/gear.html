@@ -22,6 +22,8 @@
 <span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
 <h1>{{t $.Lang "gear.h1"}} <code>{{.Model}}</code></h1>
+{{/* Where the model came from, read from its name; it links to the model's page when one is known. */}}
+<p class="muted modelsource">{{t $.Lang "src.label"}} {{template "source" (src $.Lang .Model)}} <span class="muted">{{t $.Lang "src.note"}}</span></p>
 {{/* Version 1: the settings and the form. */}}
 {{if eq .Kind "settings"}}
 {{/* A general note when values were refused. */}}

@@ -492,7 +492,7 @@
 </span>
 {{.Name}}
 {{/* The plain-word tags under the name: size, memory of a conversation and abilities; a figure Ollama did not report gives no tag. */}}
-{{template "tags" .Tags}}</th>
+{{template "tags" (tagsof .Tags (src $.Lang .Name))}}</th>
 {{/* The state cell: a dot (solid green when loaded, an empty ring when not) plus the words, so colour is never the only signal. */}}
 <td>
 {{/* Two small icons stacked in a fixed-width column, centred above each other: the Modelfile page icon on top (for every model) and the gear just below it (only for a model that is not loaded; on a loaded row the Modelfile icon is alone, level with the delete icon of the first column). */}}
@@ -609,7 +609,7 @@
 {{/* End of the icon column. */}}
 </span>
 {{/* The name is struck through; the line under it says when and how big. */}}
-<s>{{.Name}}</s>{{if .Tags}}{{template "tags" .Tags}}{{else}}<br>{{end}}<span class="muted ghostnote">{{tf $.Lang "main.deleted_note" .WhenText .SizeText}}{{if not .Tags}}{{t $.Lang "main.no_tags_saved"}}{{end}}</span></th>
+<s>{{.Name}}</s>{{if .Tags}}{{template "tags" (tagsof .Tags nosrc)}}{{else}}<br>{{end}}<span class="muted ghostnote">{{tf $.Lang "main.deleted_note" .WhenText .SizeText}}{{if not .Tags}}{{t $.Lang "main.no_tags_saved"}}{{end}}</span></th>
 {{/* One wide cell for the rest of the row. */}}
 <td colspan="9" class="muted">{{t $.Lang "main.deleted_row"}}</td>
 </tr>{{/* end of the greyed row. */}}
@@ -654,7 +654,7 @@
 </body>{{/* end of the visible page. */}}
 </html>{{/* end of the page. */}}
 {{/* The tags of a model: a small tag symbol, then the words separated by dots; plain text, not buttons. Nothing is drawn for a model without tags. */}}
-{{define "tags"}}{{if .}}<span class="modeltags"><svg class="tagicon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1"/></svg><span class="sr-only">Tags: </span>{{range .}}<span class="mtag">{{.}}</span>{{end}}</span>{{end}}{{end}}
+{{define "tags"}}{{if or .Tags .Src.Label}}<span class="modeltags"><svg class="tagicon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1"/></svg><span class="sr-only">Tags: </span>{{with .Src}}{{if .Label}}<span class="mtag">{{if .URL}}<a class="srclink" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}<span class="sr-only">{{.NewWin}}</span></a>{{else}}<span>{{.Label}}</span>{{end}}</span>{{end}}{{end}}{{range .Tags}}<span class="mtag">{{.}}</span>{{end}}</span>{{end}}{{end}}
 {{/* The help bubble content: three labelled parts, and the task names when there are any. */}}
 {{define "tip"}}
 {{/* What the heading means. */}}

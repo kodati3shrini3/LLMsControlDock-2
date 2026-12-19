@@ -21,3 +21,5 @@
 {{/* End of the form. */}}
 </form>
 {{end}}
+{{/* The source of a model: a short label that links to the model's page (a new window), or plain text when no page is known; the argument is the result of src. */}}
+{{define "source"}}{{if .Label}}{{if .URL}}<a class="srclink" href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Label}}<span class="sr-only">{{.NewWin}}</span></a>{{else}}<span>{{.Label}}</span>{{end}}{{end}}{{end}}

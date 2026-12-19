@@ -690,5 +690,7 @@
  "unload.still_lead": "Not unloaded yet.",
  "unload.still_text": "Ollama accepted the request, but the model is still listed as loaded. It may be busy with a request. Reload the monitor page in a moment to check.",
  "unload.title": "Unload a model",
- "unload.yes": "Yes, unload it now"
+ "unload.yes": "Yes, unload it now",
+ "src.label": "Source:",
+ "src.note": "(read from the model name; a model made on this computer looks the same)"
 }

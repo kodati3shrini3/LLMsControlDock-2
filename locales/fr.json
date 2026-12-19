@@ -1660,5 +1660,11 @@
  "unload.still_lead": "Pas encore déchargé.",
  "unload.still_text": "Ollama a accepté la demande, mais le modèle est toujours indiqué comme chargé. Il est peut-être occupé par une requête. Rechargez la page du moniteur dans un instant pour vérifier.",
  "unload.title": "Décharger un modèle",
- "unload.yes": "Oui, le décharger maintenant"
+ "unload.yes": "Oui, le décharger maintenant",
+ "src.label": "Source :",
+ "p:Hugging Face": "Hugging Face",
+ "p:Ollama user": "Utilisateur Ollama",
+ "p:Ollama library": "Bibliothèque Ollama",
+ "p:Other source": "Autre source",
+ "src.note": "(lu dans le nom du modèle ; un modèle créé sur cet ordinateur a le même aspect)"
 }
