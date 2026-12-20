@@ -253,6 +253,13 @@ func (d *pageData) localize() {
 	d.Charts.WindowText = localizeWindow(d.Lang, d.Charts.WindowText)
 	// The event lines, the chart texts and the memory rows.
 	d.Events, d.Charts, d.Memory = localizeEvents(d.Lang, d.Events), localizeCharts(d.Lang, d.Charts), localizeMemory(d.Lang, d.Memory)
+	// The notice at the top is one more event row, translated the same way, on a copy.
+	if d.Notice != nil {
+		// A view of one row.
+		one := localizeEvents(d.Lang, eventsView{Rows: []eventRow{*d.Notice}})
+		// Keep the translated copy.
+		d.Notice = &one.Rows[0]
+	} // end of the notice check
 	// The offline reason, the table error and the hint of the desktop icon.
 	d.Reason, d.TableError, d.DesktopHint = localizeFindSentence(d.Lang, d.Reason), localizeFindSentence(d.Lang, d.TableError), localizeFindSentence(d.Lang, d.DesktopHint)
 } // end of localize

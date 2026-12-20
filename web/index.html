@@ -22,6 +22,20 @@
 <body>{{/* start of the visible page. */}}
 {{/* The result of the icon button, shown once. */}}
 {{if .IconNote}}<p class="muted" role="status"><strong>{{.IconNote}}</strong></p>{{end}}
+{{/* A model that Ollama unloaded early: shown until the person dismisses it, and again only for a new event. It sits outside the monitoring details, so folding them does not hide it. */}}
+{{if .Notice}}
+<section class="panel earlynotice" role="status" aria-label="{{t .Lang "main.notice_aria"}}">
+{{/* Dismiss is a small form with the page token; the number says which event was seen. */}}
+<form method="post" action="/earlynotice">
+<input type="hidden" name="token" value="{{.Token}}">
+<input type="hidden" name="id" value="{{.NoticeID}}">
+{{/* What happened, with the time, the bold lead-in of the reason and the reason. */}}
+<p><span class="symbol" aria-hidden="true">{{.Notice.Symbol}}</span> <strong>{{.Notice.Time}}</strong> {{.Notice.Text}} <strong>{{.Notice.Label}}</strong> {{.Notice.Reason}}</p>
+{{/* What the person can do, and the button. */}}
+<p>{{t .Lang "main.events_advice"}} <button type="submit" class="btn-plain">{{t .Lang "main.notice_dismiss"}}</button></p>
+</form>
+</section>
+{{end}}
 {{/* The first-run question: only on a system with a desktop, and only until the person has answered. */}}
 {{if .DesktopBanner}}
 <section class="panel" role="region" aria-label="{{t .Lang "main.desktop_aria"}}">

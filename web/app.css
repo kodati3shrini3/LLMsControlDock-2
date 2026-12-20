@@ -3363,3 +3363,9 @@ button.helpclose[hidden] {
   /* Space below the line. */
   margin: 0 0 0.75rem;
 } /* end of rule */
+
+/* The notice of a model that Ollama unloaded early: a panel with a thick amber bar on the left, so it stands out without relying on colour alone (the text says what happened). */
+.earlynotice {
+  /* A thick bar on the left edge. */
+  border-left: 0.5rem solid var(--icon-tag);
+} /* end of rule */

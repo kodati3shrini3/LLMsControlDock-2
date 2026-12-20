@@ -371,6 +371,8 @@
  "main.events_intro": "Changes seen between two checks, newest first. Kept in memory until the monitor stops. The monitor started at %v.",
  "main.events_showing": "Showing the newest %v of %v.",
  "main.events_advice": "Loading the larger model first can help. Ollama may still unload a model when it is short of memory.",
+ "main.notice_aria": "Notice: a model was unloaded early",
+ "main.notice_dismiss": "Dismiss",
  "main.failed": "Failed",
  "main.failed_checks": "Failed checks:",
  "main.file_aria": "Modelfile of %v",

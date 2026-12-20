@@ -371,6 +371,8 @@
  "main.events_intro": "Änderungen zwischen zwei Prüfungen, die neueste zuerst. Sie bleiben im Speicher, bis die Überwachung beendet wird. Die Überwachung wurde um %v gestartet.",
  "main.events_showing": "Angezeigt werden die neuesten %v von %v.",
  "main.events_advice": "Zuerst das größere Modell zu laden, kann helfen. Ollama kann trotzdem ein Modell entladen, wenn der Speicher knapp ist.",
+ "main.notice_aria": "Hinweis: Ein Modell wurde vorzeitig entladen",
+ "main.notice_dismiss": "Ausblenden",
  "main.failed": "Fehlgeschlagen",
  "main.failed_checks": "Fehlgeschlagene Prüfungen:",
  "main.file_aria": "Modelfile von %v",

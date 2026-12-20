@@ -71,6 +71,10 @@ type pageData struct {
 	HealthTip tipView
 	// Events is the newest part of the event log of changes.
 	Events eventsView
+	// Notice is the early unload that the person has not dismissed yet, drawn at the top of the page; nil when there is none.
+	Notice *eventRow
+	// NoticeID identifies that event, so the Dismiss button can tell the monitor which one was seen.
+	NoticeID string
 	// EventsTip is the help bubble of the panel heading "Event log".
 	EventsTip tipView
 	// Token is the page token that every form on the page carries.
@@ -309,6 +313,8 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 	mux.HandleFunc("POST /watch", watchHandler(token))
 	// Route: a POST request for "/details" folds or unfolds the monitoring details (API health and Event log).
 	mux.HandleFunc("POST /details", detailsHandler(token))
+	// Route: a POST request for "/earlynotice" dismisses the notice of an early unload in this browser.
+	mux.HandleFunc("POST /earlynotice", noticeHandler(token))
 	// The two steps of stopping the monitor.
 	stopAsk, stopConfirm := stopHandlers(token)
 	// Route: a POST request for "/stop" asks whether to stop the monitor and changes nothing.
@@ -442,6 +448,11 @@ func newWebHandlerWith(addr ollamaAddress, timeout time.Duration, mon *monitor) 
 		events.observe(time.Now(), res.Online, res.Version, res.Reason, listsOK, evInstalled, evLoaded)
 		// The lines and the bubble of the heading.
 		data.Events, data.EventsTip = events.view(time.Now()), eventsTip
+		// An early unload that the person has not dismissed yet gets a notice at the top of the page.
+		if row, id, ok := events.latestEarly(time.Now()); ok && !noticeDismissed(r, id) {
+			// Keep the row and its number for the page.
+			data.Notice, data.NoticeID = &row, id
+		} // end of the notice check
 		// The charts of the last 30 minutes, and the bubble of their heading.
 		now := time.Now()
 		// Build them from the history of checks.

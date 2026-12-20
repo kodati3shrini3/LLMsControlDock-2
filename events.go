@@ -6,6 +6,8 @@ import ( // import lists the standard-library packages this file uses.
 	"fmt"
 	// sort puts the names in a fixed order, so the lines of one check always come in the same order.
 	"sort"
+	// strconv writes the number that identifies an event.
+	"strconv"
 	// sync keeps two page requests from changing the log at the same moment.
 	"sync"
 	// time holds the moment of each line.
@@ -38,6 +40,9 @@ const ownUnloadWindow = 2 * time.Minute
 
 // stayLoadedAfter is the time left above which a model counts as set to stay loaded, which has no timer to end early (the same limit as the table's timer).
 const stayLoadedAfter = 30 * 24 * time.Hour
+
+// noticeWindow is how long an early unload stays worth a notice at the top of the page; after that it is only a line in the log.
+const noticeWindow = 60 * time.Minute
 
 // earlyLine is the first part of an early-unload line: the model and how much of its timer was left (%s marks each value).
 const earlyLine = "Model unloaded early: %s, about %s before its timer ended."
@@ -458,6 +463,31 @@ func (l *eventLog) noteGone(now time.Time, name string, loadNow map[string]bool)
 	// Keep the line.
 	l.addEntry(e)
 } // end of noteGone
+
+// latestEarly returns the newest early-unload line that is not older than the notice window, and whether there is one.
+func (l *eventLog) latestEarly(now time.Time) (eventRow, string, bool) {
+	// One at a time.
+	l.mu.Lock()
+	// Release at the end.
+	defer l.mu.Unlock()
+	// From the newest line backwards.
+	for i := len(l.entries) - 1; i >= 0; i-- {
+		// One line.
+		e := l.entries[i]
+		// A line older than the window means every earlier one is older still.
+		if now.Sub(e.At) > noticeWindow {
+			// Nothing to show.
+			break
+		} // end of the age check
+		// The newest early line.
+		if e.Early {
+			// The row as the page draws it, and the number that tells this event from any other.
+			return eventRow{Time: eventTime(e.At, now), Symbol: e.Symbol, Text: e.Text, Label: e.Label, Reason: e.Reason}, strconv.FormatInt(e.At.UnixNano(), 10), true
+		} // end of the early check
+	} // end of the loop
+	// None.
+	return eventRow{}, "", false
+} // end of latestEarly
 
 // eventTime writes the moment of a line: the time of today with its zone name, or the day too for an earlier day.
 func eventTime(at, now time.Time) string {
