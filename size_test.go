@@ -36,7 +36,7 @@ func pageWithSizeCookie(t *testing.T, h http.Handler, path, value string) string
 	return rec.Body.String()
 } // end of pageWithSizeCookie
 
-// TestSizeSwitchOnPage checks the default look of the switch: Large, knob L on the right, no Auto, no data-size.
+// TestSizeSwitchOnPage checks the default look of the switch: Medium chosen, M on, no Auto.
 func TestSizeSwitchOnPage(t *testing.T) {
 	// Build the rig.
 	rig := newThemeRig(t)
@@ -46,14 +46,12 @@ func TestSizeSwitchOnPage(t *testing.T) {
 	for _, want := range []string{
 		// The form posts to /textsize.
 		`method="post" action="/textsize"`,
-		// The switch to Medium, with its knob showing L, and a keyboard-friendly help bubble.
-		`name="size" value="medium" class="switch switch-right" aria-describedby="tipsize"`,
-		// The knob letter.
-		`<span class="knob knob-letter" aria-hidden="true">L</span>`,
+		// The two-part switch: M is the chosen half by default, L posts the choice for Large, and one keyboard-friendly help bubble belongs to both.
+		`id="sizeM" name="size" value="medium" class="segbtn on" aria-pressed="true"`, `id="sizeL" name="size" value="large" class="segbtn" aria-pressed="false"`, `id="sizesw" role="group" aria-label="Text" aria-describedby="tipsize"`,
 		// The help bubble with both sizes explained.
-		`role="tooltip" id="tipsize">Text size: now Large (L)`,
-		// The About button in the footer bar.
-		`<a class="brandbtn" href="/about">About this program</a>`,
+		`role="tooltip" id="tipsize">Text size: now Medium (M)`,
+		// The About button in the header, with the long name in its bubble.
+		`id="aboutbtn" href="/about" aria-describedby="tipabout">About</a>`, `id="tipabout">About this program</span>`,
 	} { // end of the list
 		// Look for it.
 		if !strings.Contains(body, want) {
@@ -61,52 +59,50 @@ func TestSizeSwitchOnPage(t *testing.T) {
 			t.Errorf("page does not contain %q", want)
 		} // end of the check
 	} // end of the loop
-	// No saved size: no data-size on the html tag and no Auto for the size.
-	if strings.Contains(body, "data-size") || strings.Contains(body, `value="auto"`) {
+	// No saved size: the page says medium, and there is no Auto for the size.
+	if !strings.Contains(body, `data-size="medium"`) || strings.Contains(body, `value="auto"`) {
 		// Report the problem.
-		t.Errorf("data-size or the size Auto button shown without a saved choice")
+		t.Errorf("default page is not Medium, or the size Auto button is shown")
 	} // end of the default check
 } // end of TestSizeSwitchOnPage
 
-// TestSizeCookieIsUsed checks the page follows the saved size, shows Auto only then, and ignores unknown values.
+// TestSizeCookieIsUsed checks the page follows the saved size (Large), and that every other value means Medium and never reaches the page.
 func TestSizeCookieIsUsed(t *testing.T) {
 	// Build the rig.
 	rig := newThemeRig(t)
-	// Medium is saved.
-	body := pageWithSizeCookie(t, rig.h, "/", "medium")
+	// Large is saved.
+	body := pageWithSizeCookie(t, rig.h, "/", "large")
 	// What must be there.
 	for _, want := range []string{
-		// The html tag carries the size, which the stylesheet turns into 81 percent.
-		`data-size="medium"`,
-		// The Auto button for the size.
-		`name="size" value="auto" class="autobtn"`,
-		// The switch back to Large, with the M knob.
-		`name="size" value="large" class="switch" aria-describedby="tipsize"`, `>M</span>`,
+		// The html tag carries the size, so the stylesheet leaves the browser's own size alone.
+		`data-size="large"`,
+		// L is the chosen half and M posts the way back to the default.
+		`id="sizeL" name="size" value="large" class="segbtn on" aria-pressed="true"`, `id="sizeM" name="size" value="medium" class="segbtn" aria-pressed="false"`,
 	} { // end of the list
 		// Look for it.
 		if !strings.Contains(body, want) {
 			// Report the problem.
-			t.Errorf("medium page does not contain %q", want)
+			t.Errorf("large page does not contain %q", want)
 		} // end of the check
 	} // end of the loop
-	// Values that are not "medium" must be ignored and must never reach the page.
-	for _, bad := range []string{"large", "<script>alert(1)</script>", "huge", ""} {
+	// Values that are not "large" mean Medium and must never reach the page.
+	for _, bad := range []string{"medium", "<script>alert(1)</script>", "huge", ""} {
 		// Fetch with the odd value.
 		body := pageWithSizeCookie(t, rig.h, "/", bad)
-		// Nothing of it may show.
-		if strings.Contains(body, "data-size") || strings.Contains(body, "<script>alert") {
+		// Medium shows, nothing of the odd value does.
+		if !strings.Contains(body, `data-size="medium"`) || strings.Contains(body, "<script>alert") {
 			// Report the problem.
 			t.Errorf("cookie value %q changed the page", bad)
 		} // end of the check
 	} // end of the loop
 } // end of TestSizeCookieIsUsed
 
-// TestSizePostSetsAndClearsCookie checks Medium saves a safe cookie, and Large or Auto remove it.
+// TestSizePostSetsAndClearsCookie checks Large saves a safe cookie, and Medium or Auto remove it.
 func TestSizePostSetsAndClearsCookie(t *testing.T) {
 	// Build the rig.
 	rig := newThemeRig(t)
-	// Post "medium".
-	res := post(t, rig.h, "/textsize", url.Values{"token": {rig.token}, "size": {"medium"}}, fromThisPage)
+	// Post "large".
+	res := post(t, rig.h, "/textsize", url.Values{"token": {rig.token}, "size": {"large"}}, fromThisPage)
 	// It must redirect to the page.
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/" {
 		// Stop the test.
@@ -122,12 +118,12 @@ func TestSizePostSetsAndClearsCookie(t *testing.T) {
 	// A short name.
 	c := cookies[0]
 	// Every property that matters for safety.
-	if c.Name != sizeCookieName || c.Value != "medium" || c.Path != "/" || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.MaxAge <= 0 {
+	if c.Name != sizeCookieName || c.Value != "large" || c.Path != "/" || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.MaxAge <= 0 {
 		// Report the problem.
 		t.Errorf("unexpected cookie: %+v", c)
 	} // end of the cookie check
-	// Large and Auto both clear it.
-	for _, word := range []string{"large", "auto"} {
+	// Medium and Auto both clear it.
+	for _, word := range []string{"medium", "auto"} {
 		// Post it.
 		res := post(t, rig.h, "/textsize", url.Values{"token": {rig.token}, "size": {word}}, fromThisPage)
 		// The cookie must be an expiring empty one.
@@ -224,7 +220,7 @@ func TestEveryPageCarriesTheSize(t *testing.T) {
 	} // end of the loop
 } // end of TestEveryPageCarriesTheSize
 
-// TestMediumScalesTheIcons is a guard: the stylesheet must shrink the page to 81 percent, and every icon size used in a template must have its own 81 percent rule.
+// TestMediumScalesTheIcons is a guard: the stylesheet must fix the page at 15 pixels (Medium) and 18.6 pixels (Large), and every icon size used in a template must have its own rule in both sizes.
 func TestMediumScalesTheIcons(t *testing.T) {
 	// The stylesheet.
 	css, err := os.ReadFile("web/app.css")
@@ -234,10 +230,15 @@ func TestMediumScalesTheIcons(t *testing.T) {
 		t.Fatalf("cannot read the stylesheet: %v", err)
 	} // end of the read check
 	// The root rule.
-	if !strings.Contains(string(css), "html[data-size=\"medium\"] {\n  /* Percent of the browser's own size works in every browser and keeps the person's own browser setting as the base. */\n  font-size: 81%;") {
+	if !strings.Contains(string(css), "html:not([data-size=\"large\"]) {\n  /* A fixed size, so both programs of the suite look the same whatever the browser's own text size is; the browser zoom still works. */\n  font-size: 15px;") {
 		// Report the problem.
-		t.Errorf("the 81 percent rule is missing")
+		t.Errorf("the 15 pixel rule for Medium is missing")
 	} // end of the root check
+	// The Large root rule.
+	if !strings.Contains(string(css), "html[data-size=\"large\"] {\n  /* A fixed size, the same as the other programs of the suite. */\n  font-size: 18.6px;") {
+		// Report the problem.
+		t.Errorf("the 18.6 pixel rule for Large is missing")
+	} // end of the Large root check
 	// All templates.
 	files, _ := filepath.Glob("web/*.html")
 	// An svg with a pixel width.
@@ -253,10 +254,15 @@ func TestMediumScalesTheIcons(t *testing.T) {
 			// Count it.
 			found++
 			// Its rule must exist.
-			if !strings.Contains(string(css), `html[data-size="medium"] svg[width="`+m[1]+`"]`) {
+			if !strings.Contains(string(css), `html:not([data-size="large"]) svg[width="`+m[1]+`"]`) {
 				// Report the problem.
 				t.Errorf("%s: no Medium rule for icons %s pixels wide", f, m[1])
-			} // end of the rule check
+			} // end of the Medium rule check
+			// The Large rule must exist too.
+			if !strings.Contains(string(css), `html[data-size="large"] svg[width="`+m[1]+`"]`) {
+				// Report the problem.
+				t.Errorf("%s: no Large rule for icons %s pixels wide", f, m[1])
+			} // end of the Large rule check
 		} // end of the icon loop
 	} // end of the file loop
 	// Icons must exist.

@@ -19,7 +19,6 @@ import ( // import lists the standard-library packages this file uses.
 	// io limits how much of a reply is read.
 	"io"
 	// log prints messages to the terminal.
-	"log"
 	// math checks that a number is whole.
 	"math"
 	// net/http provides requests and status codes.
@@ -353,10 +352,12 @@ type gearPage struct {
 	Tips map[string]tipView
 } // end of gearPage
 
-// gearFacts is what the three handlers learn about one model before they act.
+// gearFacts is what the backend learns about one model before the handlers act; it holds plain data only, no page structure.
 type gearFacts struct {
-	// Page holds the figures for the page.
-	Page gearPage
+	// Model is the model name.
+	Model string
+	// Others lists the saved parameters that the settings pages do not edit, as "name value".
+	Others []string
 	// Saved holds the saved parameters by name.
 	Saved map[string][]string
 	// Lines are the saved parameters in the order Ollama gave them.
@@ -364,6 +365,12 @@ type gearFacts struct {
 	// Max is the model's context length, 0 when unknown.
 	Max int64
 } // end of gearFacts
+
+// pageOf starts the page figures from the facts: the model, its maximum context length and the parameters that are not edited here.
+func pageOf(f gearFacts) gearPage {
+	// Copy only what the page shows.
+	return gearPage{Model: f.Model, Max: f.Max, Others: f.Others}
+} // end of pageOf
 
 // change is one setting that the typed values would change.
 type change struct {
@@ -640,11 +647,23 @@ func sameSaved(a, b map[string][]string, skip map[string]bool) bool {
 // gearTipKeys maps the short names used in the template to the headings of the help texts; each setting is added by its parameter name.
 var gearTipKeys = map[string]string{"saved": "Set in the model", "default": "Ollama's default", "range": "Allowed values"}
 
-// gearHandlers builds the three handlers: the settings page (shows, changes nothing), the review page (checks the typed values and asks "are you sure?"), and the save (changes the model).
-func gearHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
-	// Read the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("gear").Funcs(i18nFuncs).Parse(gearTemplateText + tipsTemplateText + langbarTemplateText))
-	// The help bubbles never change, so build them once.
+// gearSite holds what the three settings handlers share: where Ollama is, the page token, the page template, the help bubbles and the save lock.
+type gearSite struct {
+	// addr is where Ollama listens.
+	addr ollamaAddress
+	// token is the page token that every form must carry.
+	token string
+	// page is the template of the settings pages.
+	page *template.Template
+	// tips are the help bubbles, built once because they never change.
+	tips map[string]tipView
+	// saveLock lets only one save run at a time (a double click on the Yes button, for example).
+	saveLock sync.Mutex
+} // end of gearSite
+
+// gearTips builds the help bubbles of the settings pages: the fixed ones and one for each setting.
+func gearTips() map[string]tipView {
+	// The bubbles by name.
 	tips := map[string]tipView{}
 	// The fixed ones.
 	for key, heading := range gearTipKeys {
@@ -656,280 +675,243 @@ func gearHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Hand
 		// Build it.
 		tips[spec.Key] = makeTip("tip-gear-"+spec.Key, spec.Heading)
 	} // end of the setting tips
-	// A lock so two saves never run at the same time (a double click on the Yes button, for example).
-	var saveLock sync.Mutex
-	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
-	show := func(w http.ResponseWriter, r *http.Request, status int, data gearPage) {
-		// Add what every version of the page needs.
-		data.Theme, data.Token, data.Tips = themeFromRequest(r), token, tips
-		data.Lang = langFromRequest(r)
-		// The saved text size, from the cookie; empty means the browser's own size.
-		data.Size = sizeFromRequest(r)
-		// Translate what Go built, on a copy, just before the page is drawn.
-		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason for the person running the program.
-			log.Printf("settings page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page; the strict policy without scripts stays in place.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(status)
-		// Send the finished page.
-		w.Write(buf.Bytes())
-	} // end of show
-	// facts runs the checks all three steps share: the model must be installed, must not be loaded, and its details must be readable; ok is false after a page was already shown.
-	facts := func(w http.ResponseWriter, r *http.Request, name string) (gearFacts, bool) {
-		// Read the installed models now, not what the page showed earlier.
-		installed, err := fetchInstalled(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the installed read check
-		// The model must exist.
-		if _, found := findInstalled(installed, name); !found {
-			// Say so.
-			show(w, r, http.StatusOK, gearPage{Kind: "notinstalled", Model: name})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the installed check
-		// Read the loaded models.
-		loaded, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the loaded read check
-		// A loaded model keeps the size it was loaded with, so its settings are not changed here.
-		if _, ok := findLoaded(loaded, name); ok {
-			// Say so.
-			show(w, r, http.StatusOK, gearPage{Kind: "loaded", Model: name})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the loaded check
-		// Read the model's details.
-		info, status, err := fetchShow(r.Context(), addr.URL, name, gearTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the show read check
-		// Ollama does not know the model.
-		if status == http.StatusNotFound {
-			// Say so.
-			show(w, r, http.StatusOK, gearPage{Kind: "notinstalled", Model: name})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the unknown check
-		// Any other refusal.
-		if status != http.StatusOK {
-			// Say so.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: name, Detail: fmt.Sprintf("Ollama answered the details request with status %d", status)})
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the status check
-		// The saved parameters.
-		lines := parseParams(info.Parameters)
-		// The model maximum (0 when unknown).
-		max, _ := modelMaxContext(info.ModelInfo)
-		// The parameters this page does not edit are listed as they are.
-		var others []string
-		// Go through the lines.
-		for _, l := range lines {
-			// One of ours?
-			if _, ok := specByKey(l.Name); !ok {
-				// Keep it for the note.
-				others = append(others, l.Name+" "+l.Value)
-			} // end of the check
-		} // end of the loop
-		// Hand everything back.
-		return gearFacts{Page: gearPage{Model: name, Max: max, Others: others}, Saved: savedMap(lines), Lines: lines, Max: max}, true
-	} // end of facts
-	// begin runs the form checks and the model checks that every step needs; ok is false after a page was shown.
-	begin := func(w http.ResponseWriter, r *http.Request) (gearFacts, bool) {
-		// Run the shared form checks (a larger form limit than the load and unload forms).
-		name, ok := readModelFormLimit(w, r, token, maxGearForm)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return gearFacts{}, false
-		} // end of the form checks
-		// Run the model checks.
-		return facts(w, r, name)
-	} // end of begin
-	// settings is the first step: it shows the saved values and the form; it changes nothing.
-	settings := func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		f, ok := begin(w, r)
-		// A page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// The rows, filled with the saved values.
-		p := f.Page
-		// The kind of page.
-		p.Kind = "settings"
-		// Build the rows.
-		p.Rows, _, _ = evaluate(f, nil, tips)
+	// All of them.
+	return tips
+} // end of gearTips
+
+// newGearSite reads the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
+func newGearSite(addr ollamaAddress, token string) *gearSite {
+	// The shared parts and the template.
+	page := template.Must(template.New("gear").Funcs(i18nFuncs).Parse(gearTemplateText + tipsTemplateText + langbarTemplateText))
+	// The finished site.
+	return &gearSite{addr: addr, token: token, page: page, tips: gearTips()}
+} // end of newGearSite
+
+// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
+func (s *gearSite) show(w http.ResponseWriter, r *http.Request, status int, data gearPage) {
+	// Add what every version of the page needs.
+	data.Theme, data.Token, data.Tips = themeFromRequest(r), s.token, s.tips
+	data.Lang = langFromRequest(r)
+	// The saved text size, from the cookie; empty means the browser's own size.
+	data.Size = sizeFromRequest(r)
+	// Translate what Go built, on a copy, just before the page is drawn.
+	data.localize()
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "settings page", data, pageOptions{Status: status})
+} // end of show
+
+// gearLookPage turns the backend's look at a model into the page to show when the steps cannot go on; ok is true when the facts are readable and no page is needed.
+func gearLookPage(name string, res gearLook) (page gearPage, status int, ok bool) {
+	// Choose by what the backend found.
+	switch res.Outcome {
+	// Everything is readable.
+	case outcomeOK:
+		// No page: the caller goes on.
+		return gearPage{}, 0, true
+	// Ollama could not be read: show the plain reason.
+	case outcomeReadFailed:
+		// The error page.
+		return gearPage{Kind: "error", Model: name, Detail: res.Detail}, http.StatusBadGateway, false
+	// The model does not exist.
+	case outcomeNotInstalled:
+		// Say so.
+		return gearPage{Kind: "notinstalled", Model: name}, http.StatusOK, false
+	// A loaded model keeps the size it was loaded with, so its settings are not changed here.
+	case outcomeLoaded:
+		// Say so.
+		return gearPage{Kind: "loaded", Model: name}, http.StatusOK, false
+	} // end of the outcome choice
+	// Any other refusal, with the code.
+	return gearPage{Kind: "error", Model: name, Detail: fmt.Sprintf("Ollama answered the details request with status %d", res.Status)}, http.StatusBadGateway, false
+} // end of gearLookPage
+
+// facts runs the checks all three steps share through the backend; ok is false after a page was already shown.
+func (s *gearSite) facts(w http.ResponseWriter, r *http.Request, name string) (gearFacts, bool) {
+	// The backend reads Ollama now, not what the page showed earlier.
+	res := lookAtGear(r.Context(), s.addr.URL, name)
+	// The page for a model that cannot be used, if any.
+	page, status, ok := gearLookPage(name, res)
+	// A page is needed.
+	if !ok {
 		// Show it.
-		show(w, r, http.StatusOK, p)
-	} // end of settings
-	// review is the second step: it checks the typed values and asks "are you sure?"; it changes nothing.
-	review := func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		f, ok := begin(w, r)
-		// A page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// Check the typed values.
-		rows, changes, refused := evaluate(f, r.PostForm, tips)
+		s.show(w, r, status, page)
+		// A page was shown.
+		return gearFacts{}, false
+	} // end of the page check
+	// Hand the facts back.
+	return res.Facts, true
+} // end of facts
+
+// begin runs the form checks and the model checks that every step needs; ok is false after a page was shown.
+func (s *gearSite) begin(w http.ResponseWriter, r *http.Request) (gearFacts, bool) {
+	// Run the shared form checks (a larger form limit than the load and unload forms).
+	name, ok := readModelFormLimit(w, r, s.token, maxGearForm)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return gearFacts{}, false
+	} // end of the form checks
+	// Run the model checks.
+	return s.facts(w, r, name)
+} // end of begin
+
+// settings is the first step: it shows the saved values and the form; it changes nothing.
+func (s *gearSite) settings(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	f, ok := s.begin(w, r)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// The rows, filled with the saved values.
+	p := pageOf(f)
+	// The kind of page.
+	p.Kind = "settings"
+	// Build the rows.
+	p.Rows, _, _ = evaluate(f, nil, s.tips)
+	// Show it.
+	s.show(w, r, http.StatusOK, p)
+} // end of settings
+
+// gearChecked is what the review and the save both work out from the typed form.
+type gearChecked struct {
+	// rows are the setting rows with the typed values checked.
+	rows []settingRow
+	// changes are the settings that differ from what is saved.
+	changes []change
+	// page is the page figures, already holding the rows.
+	page gearPage
+} // end of gearChecked
+
+// checkForm checks the typed values against the saved ones; when it already showed a page (a refusal, or nothing to change) ok is false.
+func (s *gearSite) checkForm(w http.ResponseWriter, r *http.Request, f gearFacts) (gearChecked, bool) {
+	// Check the typed values.
+	rows, changes, refused := evaluate(f, r.PostForm, s.tips)
+	// The page figures.
+	p := pageOf(f)
+	// The rows.
+	p.Rows = rows
+	// Any refusal: show the settings page again with the reasons; nothing is saved.
+	if refused {
+		// The page and the general note.
+		p.Kind, p.Problem = "settings", "Nothing was saved. Fix the marked settings and review again."
+		// Show it.
+		s.show(w, r, http.StatusOK, p)
+		// A page was shown.
+		return gearChecked{}, false
+	} // end of the refusal case
+	// Nothing differs from what is saved (a second click on Yes ends up here too).
+	if len(changes) == 0 {
+		// Say so.
+		p.Kind = "nochange"
+		// Show it.
+		s.show(w, r, http.StatusOK, p)
+		// A page was shown.
+		return gearChecked{}, false
+	} // end of the no-change case
+	// Go on with the checked values.
+	return gearChecked{rows: rows, changes: changes, page: p}, true
+} // end of checkForm
+
+// review is the second step: it checks the typed values and asks "are you sure?"; it changes nothing.
+func (s *gearSite) review(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	f, ok := s.begin(w, r)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// The typed values.
+	c, ok := s.checkForm(w, r, f)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form check
+	// Ask for the confirmation, listing only what changes.
+	p := c.page
+	// The kind of page and what it lists.
+	p.Kind, p.Changed, p.Hidden = "review", changedRows(c.rows), hiddenFor(c.changes)
+	// Show it.
+	s.show(w, r, http.StatusOK, p)
+} // end of review
+
+// gearSavePage turns the backend's answer to a save into the page to show and its status code.
+func gearSavePage(f gearFacts, c gearChecked, res gearSaveRun) (gearPage, int) {
+	// Choose by what the backend found.
+	switch res.Outcome {
+	// No answer at all: show the plain reason.
+	case outcomeReadFailed:
+		// The error page.
+		return gearPage{Kind: "error", Model: f.Model, Detail: res.Detail}, http.StatusBadGateway
+	// Ollama refused.
+	case outcomeRefused:
+		// The reason, with Ollama's own words when it gave any.
+		detail := fmt.Sprintf("Ollama refused the change (status %d).", res.Status)
+		// Add its message.
+		if res.Text != "" {
+			// Append it; the page escapes it.
+			detail += " Ollama said: " + res.Text
+		} // end of the message
+		// The error page.
+		return gearPage{Kind: "error", Model: f.Model, Detail: detail}, http.StatusBadGateway
+	// The check afterwards could not be done: say exactly what is known.
+	case outcomeCheckFailed:
+		// The error page.
+		return gearPage{Kind: "error", Model: f.Model, Detail: "Ollama accepted the change, but the check afterwards failed. Open the settings again to see what is saved."}, http.StatusBadGateway
+	// What Ollama reports now is not what was asked: say honestly that the result is not what was asked.
+	case outcomeMismatch:
 		// The page figures.
-		p := f.Page
-		// The rows.
-		p.Rows = rows
-		// Any refusal: show the settings page again with the reasons; nothing is saved.
-		if refused {
-			// The page and the general note.
-			p.Kind, p.Problem = "settings", "Nothing was saved. Fix the marked settings and review again."
-			// Show it.
-			show(w, r, http.StatusOK, p)
-			// Stop here.
-			return
-		} // end of the refusal case
-		// Nothing differs from what is saved.
-		if len(changes) == 0 {
-			// Say so.
-			p.Kind = "nochange"
-			// Show it.
-			show(w, r, http.StatusOK, p)
-			// Stop here.
-			return
-		} // end of the no-change case
-		// Ask for the confirmation, listing only what changes.
-		p.Kind, p.Changed, p.Hidden = "review", changedRows(rows), hiddenFor(changes)
-		// Show it.
-		show(w, r, http.StatusOK, p)
-	} // end of review
-	// save is the third step: it checks everything again, saves, and then asks Ollama what is saved now.
-	save := func(w http.ResponseWriter, r *http.Request) {
-		// Only one save at a time; the lock is taken after the form checks, which need no waiting.
-		saveLock.Lock()
-		// Release at the end.
-		defer saveLock.Unlock()
-		// The checks, repeated: things may have changed since the review page.
-		f, ok := begin(w, r)
-		// A page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// Check the values again.
-		rows, changes, refused := evaluate(f, r.PostForm, tips)
-		// The page figures.
-		p := f.Page
-		// The rows.
-		p.Rows = rows
-		// Any refusal.
-		if refused {
-			// The page and the general note.
-			p.Kind, p.Problem = "settings", "Nothing was saved. Fix the marked settings and review again."
-			// Show it.
-			show(w, r, http.StatusOK, p)
-			// Stop here.
-			return
-		} // end of the refusal case
-		// Nothing differs: a second click on Yes ends up here.
-		if len(changes) == 0 {
-			// Say so.
-			p.Kind = "nochange"
-			// Show it.
-			show(w, r, http.StatusOK, p)
-			// Stop here.
-			return
-		} // end of the no-change case
-		// Save only what changes.
-		status, text, err := createWithParams(r.Context(), addr.URL, f.Page.Model, paramsFor(changes), gearTimeout)
-		// No answer at all.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: f.Page.Model, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the send check
-		// Ollama refused.
-		if status != http.StatusOK {
-			// The reason, with Ollama's own words when it gave any.
-			detail := fmt.Sprintf("Ollama refused the change (status %d).", status)
-			// Add its message.
-			if text != "" {
-				// Append it; the page escapes it.
-				detail += " Ollama said: " + text
-			} // end of the message
-			// Show it.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: f.Page.Model, Detail: detail})
-			// Stop here.
-			return
-		} // end of the refusal check
-		// Do not trust the success alone: ask Ollama what is saved now.
-		after, status, err := fetchShow(r.Context(), addr.URL, f.Page.Model, gearTimeout)
-		// The check could not be done.
-		if err != nil || status != http.StatusOK {
-			// Say exactly what is known.
-			show(w, r, http.StatusBadGateway, gearPage{Kind: "error", Model: f.Page.Model, Detail: "Ollama accepted the change, but the check afterwards failed. Open the settings again to see what is saved."})
-			// Stop here.
-			return
-		} // end of the check read
-		// Read the saved values again.
-		afterSaved := savedMap(parseParams(after.Parameters))
-		// The names that changed.
-		changed := map[string]bool{}
-		// Becomes false when a changed setting is not what was asked.
-		allSet := true
-		// Check each change.
-		for _, c := range changes {
-			// Remember the name.
-			changed[c.Spec.Key] = true
-			// What Ollama reports now.
-			v, present, readable := readSaved(c.Spec, afterSaved[c.Spec.Key])
-			// It must be the new value.
-			if !present || !readable || !v.equal(c.New, c.Spec) {
-				// Not as asked.
-				allSet = false
-			} // end of the value check
-		} // end of the change loop
-		// Every other saved parameter must be exactly as before.
-		if !allSet || !sameSaved(f.Saved, afterSaved, changed) {
-			// Say honestly that the result is not what was asked.
-			p.Kind = "mismatch"
-			// The detail.
-			p.Detail = "Ollama accepted the change, but what it reports now is not what was expected. Open the settings again and check the values."
-			// Show it.
-			show(w, r, http.StatusOK, p)
-			// Stop here.
-			return
-		} // end of the verify check
-		// Everything checked out.
-		p.Kind, p.Changed = "done", changedRows(rows)
-		// Show it.
-		show(w, r, http.StatusOK, p)
-	} // end of save
+		p := c.page
+		// The kind and the detail.
+		p.Kind = "mismatch"
+		// What is known.
+		p.Detail = "Ollama accepted the change, but what it reports now is not what was expected. Open the settings again and check the values."
+		// The page.
+		return p, http.StatusOK
+	} // end of the outcome choice
+	// Everything checked out: the page of the saved result.
+	p := c.page
+	// The kind and what changed.
+	p.Kind, p.Changed = "done", changedRows(c.rows)
+	// The page.
+	return p, http.StatusOK
+} // end of gearSavePage
+
+// save is the third step: it checks everything again, saves, and then asks Ollama what is saved now.
+func (s *gearSite) save(w http.ResponseWriter, r *http.Request) {
+	// Only one save at a time; the lock is taken after the form checks, which need no waiting.
+	s.saveLock.Lock()
+	// Release at the end.
+	defer s.saveLock.Unlock()
+	// The checks, repeated: things may have changed since the review page.
+	f, ok := s.begin(w, r)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// Check the values again.
+	c, ok := s.checkForm(w, r, f)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form check
+	// The backend saves only what changes and asks Ollama what is saved now.
+	res := runGearSave(r.Context(), s.addr.URL, f, c.changes)
+	// The page for that answer.
+	page, status := gearSavePage(f, c, res)
+	// Show it.
+	s.show(w, r, status, page)
+} // end of save
+
+// gearHandlers builds the three handlers: the settings page (shows, changes nothing), the review page (checks the typed values and asks "are you sure?"), and the save (changes the model).
+func gearHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
+	// What the three share.
+	s := newGearSite(addr, token)
 	// Hand the three back.
-	return settings, review, save
+	return s.settings, s.review, s.save
 } // end of gearHandlers

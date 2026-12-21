@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds a page in memory first.
-	"bytes"
 	// context limits how long the detection may take.
 	"context"
 	// encoding/json keeps the first-start answer in a small file.
@@ -15,7 +14,6 @@ import ( // import lists the standard-library packages this file uses.
 	// io limits how much of a file is read.
 	"io"
 	// log reports template errors.
-	"log"
 	// net/http is the web server.
 	"net/http"
 	// os removes folders and reads their state.
@@ -316,218 +314,273 @@ func uninstallPlan(d desktopIcon) []uninstallItem {
 	return items
 } // end of uninstallPlan
 
+// sysSite holds what the four handlers of the system check share: where Ollama is, the monitor, the page token, the desktop icon, the page template, the cached hardware report and the once-only stop.
+type sysSite struct {
+	// addr is where Ollama listens.
+	addr ollamaAddress
+	// mon is the monitor, for its settings folder and its check timeout.
+	mon *monitor
+	// token is the page token that every form must carry.
+	token string
+	// desktop is the desktop icon the uninstall may remove.
+	desktop desktopIcon
+	// page is the template of the system check pages.
+	page *template.Template
+	// mu protects the cached report.
+	mu sync.Mutex
+	// cached is the hardware report, made once when first needed.
+	cached *hostReport
+	// once lets the removal run only once, however many times the button is pressed.
+	once sync.Once
+} // end of sysSite
+
+// newSysSite reads the template once; Must stops the program at start-up if it is broken, which a test would catch first.
+func newSysSite(addr ollamaAddress, mon *monitor, token string, desktop desktopIcon) *sysSite {
+	// The template.
+	page := template.Must(template.New("syscheck").Funcs(i18nFuncs).Parse(systemCheckTemplateText + langbarTemplateText))
+	// The finished site.
+	return &sysSite{addr: addr, mon: mon, token: token, desktop: desktop, page: page}
+} // end of newSysSite
+
+// report returns the cached hardware report, making it on first use; the hardware does not change while the program runs.
+func (s *sysSite) report(ctx context.Context) hostReport {
+	// One at a time.
+	s.mu.Lock()
+	// Release at the end.
+	defer s.mu.Unlock()
+	// Make it once.
+	if s.cached == nil {
+		// Detect, with a limit.
+		c, cancel := context.WithTimeout(ctx, 60*time.Second)
+		// Release the timer.
+		defer cancel()
+		// The report.
+		r := collectReport(c)
+		// Keep it.
+		s.cached = &r
+	} // end of the first-use case
+	// Hand it back.
+	return *s.cached
+} // end of report
+
+// firstStart says whether this is the very first start, before the person has pressed Continue.
+func (s *sysSite) firstStart(r *http.Request) bool {
+	// Only the real program switches the check on, and only with a settings folder.
+	if !s.mon.firstRunCheck || s.mon.store.dir == "" || checkSeen(s.mon.store.dir) {
+		// Not the first start.
+		return false
+	} // end of the switch check
+	// A session note means Continue was pressed although the folder could not be written.
+	_, err := r.Cookie(systemCheckCookie)
+	// No note: still the first start.
+	return err != nil
+} // end of firstStart
+
+// send builds a page in memory first, so a template error gives a clean 500.
+func (s *sysSite) send(w http.ResponseWriter, r *http.Request, data sysPage) {
+	// What every page needs.
+	data.Theme, data.Token, data.Size = themeFromRequest(r), s.token, sizeFromRequest(r)
+	data.Lang = langFromRequest(r)
+	// On the first start there is no way back to the monitor except Continue.
+	data.First = s.firstStart(r)
+	// Turn the texts built in Go into the chosen language (nothing happens in English).
+	data.localize()
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "system check page", data, pageOptions{Policy: policyIf(len(data.Problems) > 0, contentSecurityPolicyWithScript)})
+} // end of send
+
+// formOK runs the checks every form shares.
+func (s *sysSite) formOK(w http.ResponseWriter, r *http.Request) bool {
+	// A form is small.
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	// Only a form on this very page may send this request.
+	if !sameOrigin(r) {
+		// Refuse.
+		http.Error(w, "request did not come from this page", http.StatusForbidden)
+		// Stop here.
+		return false
+	} // end of the origin check
+	// Read the form.
+	if err := r.ParseForm(); err != nil {
+		// Refuse.
+		http.Error(w, "bad form", http.StatusBadRequest)
+		// Stop here.
+		return false
+	} // end of the form check
+	// The token must match.
+	if !tokenValid(s.token, r.PostFormValue("token")) {
+		// Refuse.
+		http.Error(w, "bad token", http.StatusForbidden)
+		// Stop here.
+		return false
+	} // end of the token check
+	// All good.
+	return true
+} // end of formOK
+
+// reportPage builds the report page from the hardware report and the Ollama check.
+func (s *sysSite) reportPage(rep hostReport, res checkResult) sysPage {
+	// The verdict lines and the requirements.
+	findings, env := judgeReport(rep), buildEnvView(res.Online, res.Version, reportOS, reportArch)
+	// The address without a password, as the page shows it.
+	address := s.addr.URL.Redacted()
+	// Fill in the page; the problems decide whether the dialog is shown.
+	return sysPage{Kind: "report", Rows: reportRows(rep), Online: res.Online, Address: address, Version: res.Version, Reason: res.Reason, Findings: findings, Source: ollamaGPUSource, Env: env, Problems: collectProblems(res.Online, address, reportOS, env, findings)}
+} // end of reportPage
+
+// show is the report, with a fresh Ollama check.
+func (s *sysSite) show(w http.ResponseWriter, r *http.Request) {
+	// The hardware.
+	rep := s.report(r.Context())
+	// Ask Ollama once.
+	res := checkOllama(r.Context(), s.addr.URL, s.mon.timeoutOr(defaultCheckTimeout))
+	// Draw the report.
+	s.send(w, r, s.reportPage(rep, res))
+} // end of show
+
+// cont remembers the answer and opens the monitor.
+func (s *sysSite) cont(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	if !s.formOK(w, r) {
+		// A refusal was already sent.
+		return
+	} // end of the checks
+	// Remember it in the settings folder (a failure is not fatal).
+	_ = markSeen(s.mon.store.dir)
+	// And for this session, so a folder that cannot be written never causes a loop.
+	http.SetCookie(w, &http.Cookie{Name: systemCheckCookie, Value: "1", Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	// Open the monitor.
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+} // end of cont
+
+// ask is the confirmation page; it changes nothing.
+func (s *sysSite) ask(w http.ResponseWriter, r *http.Request) {
+	// The program file the person deletes afterwards.
+	exe, _ := executablePath()
+	// Show what would be removed.
+	s.send(w, r, sysPage{Kind: "uninstall", Items: uninstallPlan(s.desktop), Program: exe})
+} // end of ask
+
+// wordAccepted says whether the uninstall may go on. After the tool has been in use, the person must type the word; capital letters do not matter. The check is made here as well as in the browser, so a hand-made request cannot skip it.
+func (s *sysSite) wordAccepted(r *http.Request) bool {
+	// On the very first start no word is asked for.
+	if s.firstStart(r) {
+		// Accepted.
+		return true
+	} // end of the first-start case
+	// The typed word, without spaces around it, against the right one.
+	return strings.EqualFold(strings.TrimSpace(r.PostFormValue("confirm")), uninstallWord)
+} // end of wordAccepted
+
+// removeItems removes each item and records the result in words.
+func removeItems(items []uninstallItem) {
+	// Each item.
+	for i := range items {
+		// Do it.
+		if err := items[i].remove(); err != nil {
+			// Say so, honestly.
+			items[i].Result = "could not be removed completely: " + err.Error()
+		} else {
+			// Done.
+			items[i].Result = "removed"
+		} // end of the result choice
+	} // end of the item loop
+} // end of removeItems
+
+// forgetFolders makes the monitor forget its folders, so that nothing is saved again, or the folders would come back.
+func (s *sysSite) forgetFolders() {
+	// Take the lock of the store.
+	s.mon.store.mu.Lock()
+	// No settings folder.
+	s.mon.store.dir = ""
+	// No state folder.
+	s.mon.store.stateDir = ""
+	// Release.
+	s.mon.store.mu.Unlock()
+} // end of forgetFolders
+
+// stopSoon stops the program in the background once the page has been sent.
+func stopSoon() {
+	// Do it away from the request.
+	go func() {
+		// A short moment for the page to arrive.
+		time.Sleep(300 * time.Millisecond)
+		// Undo what running work changed, within a time limit.
+		ctx, cancel := context.WithTimeout(context.Background(), stopCleanupLimit)
+		// Run the clean-ups.
+		activeWork.runCleanups(ctx)
+		// Release the timer.
+		cancel()
+		// Shut the program down.
+		stopRequest()
+	}() // end of the goroutine
+} // end of stopSoon
+
+// removeEverything removes what exists now, records the results, and then stops the monitor.
+func (s *sysSite) removeEverything() []uninstallItem {
+	// What exists now.
+	items := uninstallPlan(s.desktop)
+	// Remove each and record the result in words.
+	removeItems(items)
+	// From now on nothing is saved again.
+	s.forgetFolders()
+	// The stop must not write the history.
+	noSaveOnStop.Store(true)
+	// Stop once the page has been sent.
+	stopSoon()
+	// What was done.
+	return items
+} // end of removeEverything
+
+// programGone says whether the program file is gone now: only a known path that no longer exists counts.
+func programGone(exe string) bool {
+	// No known path.
+	if exe == "" {
+		// Not gone.
+		return false
+	} // end of the path check
+	// Look for it.
+	_, statErr := os.Stat(exe)
+	// Missing now.
+	return statErr != nil
+} // end of programGone
+
+// confirm removes the items, then stops the monitor.
+func (s *sysSite) confirm(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	if !s.formOK(w, r) {
+		// A refusal was already sent.
+		return
+	} // end of the checks
+	// The program file.
+	exe, _ := executablePath()
+	// The word check: show the question again with a note; nothing is removed.
+	if !s.wordAccepted(r) {
+		// The page.
+		s.send(w, r, sysPage{Kind: "uninstall", Items: uninstallPlan(s.desktop), Program: exe, WordWrong: true})
+		// Stop here.
+		return
+	} // end of the word check
+	// Do the removal once; only the first press does the work.
+	var items []uninstallItem
+	// The first press.
+	s.once.Do(func() {
+		// Remove and stop.
+		items = s.removeEverything()
+	}) // end of once
+	// Send the result page; the program file was the installed copy and may be gone now.
+	s.send(w, r, sysPage{Kind: "removed", Items: items, Program: exe, ProgramGone: programGone(exe)})
+	// Send it now, so it reaches the browser before the program ends.
+	if f, ok := w.(http.Flusher); ok {
+		// Flush.
+		f.Flush()
+	} // end of the flush check
+} // end of confirm
+
 // systemCheckHandlers builds the four handlers: the report, Continue, the uninstall question and the uninstall itself.
 func systemCheckHandlers(addr ollamaAddress, mon *monitor, token string, desktop desktopIcon) (show, cont, ask, confirm http.HandlerFunc) {
-	// Read the template once.
-	page := template.Must(template.New("syscheck").Funcs(i18nFuncs).Parse(systemCheckTemplateText + langbarTemplateText))
-	// The hardware report is made once, when first needed; the hardware does not change while the program runs.
-	var (
-		// mu protects the cached report.
-		mu sync.Mutex
-		// cached is the report.
-		cached *hostReport
-	) // end of the cache variables
-	// getReport returns the cached report, making it on first use.
-	getReport := func(ctx context.Context) hostReport {
-		// One at a time.
-		mu.Lock()
-		// Release at the end.
-		defer mu.Unlock()
-		// Make it once.
-		if cached == nil {
-			// Detect, with a limit.
-			c, cancel := context.WithTimeout(ctx, 60*time.Second)
-			// Release the timer.
-			defer cancel()
-			// The report.
-			r := collectReport(c)
-			// Keep it.
-			cached = &r
-		} // end of the first-use case
-		// Hand it back.
-		return *cached
-	} // end of getReport
-	// firstStart says whether this is the very first start, before the person has pressed Continue.
-	firstStart := func(r *http.Request) bool {
-		// Only the real program switches the check on, and only with a settings folder.
-		if !mon.firstRunCheck || mon.store.dir == "" || checkSeen(mon.store.dir) {
-			// Not the first start.
-			return false
-		} // end of the switch check
-		// A session note means Continue was pressed although the folder could not be written.
-		_, err := r.Cookie(systemCheckCookie)
-		// No note: still the first start.
-		return err != nil
-	} // end of firstStart
-	// send builds a page in memory first, so a template error gives a clean 500.
-	send := func(w http.ResponseWriter, r *http.Request, data sysPage) {
-		// What every page needs.
-		data.Theme, data.Token, data.Size = themeFromRequest(r), token, sizeFromRequest(r)
-		data.Lang = langFromRequest(r)
-		// On the first start there is no way back to the monitor except Continue.
-		data.First = firstStart(r)
-		// Turn the texts built in Go into the chosen language (nothing happens in English).
-		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("system check page error: %v", err)
-			// Send a plain 500.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// A page with a problem dialog may run the monitor's own script, and nothing else.
-		if len(data.Problems) > 0 {
-			// Replace the strict policy by the one that allows the script file.
-			w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		} // end of the script policy
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the page.
-		w.Write(buf.Bytes())
-	} // end of send
-	// formOK runs the checks every form shares.
-	formOK := func(w http.ResponseWriter, r *http.Request) bool {
-		// A form is small.
-		r.Body = http.MaxBytesReader(w, r.Body, 1024)
-		// Only a form on this very page may send this request.
-		if !sameOrigin(r) {
-			// Refuse.
-			http.Error(w, "request did not come from this page", http.StatusForbidden)
-			// Stop here.
-			return false
-		} // end of the origin check
-		// Read the form.
-		if err := r.ParseForm(); err != nil {
-			// Refuse.
-			http.Error(w, "bad form", http.StatusBadRequest)
-			// Stop here.
-			return false
-		} // end of the form check
-		// The token must match.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "bad token", http.StatusForbidden)
-			// Stop here.
-			return false
-		} // end of the token check
-		// All good.
-		return true
-	} // end of formOK
-	// show: the report, with a fresh Ollama check.
-	show = func(w http.ResponseWriter, r *http.Request) {
-		// The hardware.
-		rep := getReport(r.Context())
-		// Ask Ollama once.
-		res := checkOllama(r.Context(), addr.URL, mon.timeoutOr(defaultCheckTimeout))
-		// Fill in the page.
-		// The verdict lines and the requirements.
-		findings, env := judgeReport(rep), buildEnvView(res.Online, res.Version, reportOS, reportArch)
-		// Fill in the page; the problems decide whether the dialog is shown.
-		send(w, r, sysPage{Kind: "report", Rows: reportRows(rep), Online: res.Online, Address: addr.URL.Redacted(), Version: res.Version, Reason: res.Reason, Findings: findings, Source: ollamaGPUSource, Env: env, Problems: collectProblems(res.Online, addr.URL.Redacted(), reportOS, env, findings)})
-	} // end of show
-	// cont: remember the answer and open the monitor.
-	cont = func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		if !formOK(w, r) {
-			// A refusal was already sent.
-			return
-		} // end of the checks
-		// Remember it in the settings folder (a failure is not fatal).
-		_ = markSeen(mon.store.dir)
-		// And for this session, so a folder that cannot be written never causes a loop.
-		http.SetCookie(w, &http.Cookie{Name: systemCheckCookie, Value: "1", Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		// Open the monitor.
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-	} // end of cont
-	// ask: the confirmation page; it changes nothing.
-	ask = func(w http.ResponseWriter, r *http.Request) {
-		// The program file the person deletes afterwards.
-		exe, _ := executablePath()
-		// Show what would be removed.
-		send(w, r, sysPage{Kind: "uninstall", Items: uninstallPlan(desktop), Program: exe})
-	} // end of ask
-	// Stop only once, however many times the button is pressed.
-	var once sync.Once
-	// confirm: remove the items, then stop the monitor.
-	confirm = func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		if !formOK(w, r) {
-			// A refusal was already sent.
-			return
-		} // end of the checks
-		// After the tool has been in use, the person must type the word; capital letters do not matter. The check is made here as well as in the browser, so a hand-made request cannot skip it.
-		if !firstStart(r) && !strings.EqualFold(strings.TrimSpace(r.PostFormValue("confirm")), uninstallWord) {
-			// Show the question again with a note; nothing is removed.
-			exe, _ := executablePath()
-			// The page.
-			send(w, r, sysPage{Kind: "uninstall", Items: uninstallPlan(desktop), Program: exe, WordWrong: true})
-			// Stop here.
-			return
-		} // end of the word check
-		// Do the removal once.
-		var items []uninstallItem
-		// The program file.
-		exe, _ := executablePath()
-		// Only the first press does the work.
-		once.Do(func() {
-			// What exists now.
-			items = uninstallPlan(desktop)
-			// Remove each and record the result in words.
-			for i := range items {
-				// Do it.
-				if err := items[i].remove(); err != nil {
-					// Say so, honestly.
-					items[i].Result = "could not be removed completely: " + err.Error()
-				} else {
-					// Done.
-					items[i].Result = "removed"
-				} // end of the result choice
-			} // end of the item loop
-			// From now on nothing is saved again, or the folders would come back.
-			mon.store.mu.Lock()
-			// No settings folder.
-			mon.store.dir = ""
-			// No state folder.
-			mon.store.stateDir = ""
-			// Release.
-			mon.store.mu.Unlock()
-			// The stop must not write the history.
-			noSaveOnStop.Store(true)
-			// Stop in the background once the page has been sent.
-			go func() {
-				// A short moment for the page to arrive.
-				time.Sleep(300 * time.Millisecond)
-				// Undo what running work changed, within a time limit.
-				ctx, cancel := context.WithTimeout(context.Background(), stopCleanupLimit)
-				// Run the clean-ups.
-				activeWork.runCleanups(ctx)
-				// Release the timer.
-				cancel()
-				// Shut the program down.
-				stopRequest()
-			}() // end of the goroutine
-		}) // end of once
-		// The program file was the installed copy and is gone now: nothing is left to delete by hand.
-		gone := false
-		// Only a known path that no longer exists counts.
-		if exe != "" {
-			// Look for it.
-			_, statErr := os.Stat(exe)
-			// Missing now.
-			gone = statErr != nil
-		} // end of the gone check
-		// Send the result page.
-		send(w, r, sysPage{Kind: "removed", Items: items, Program: exe, ProgramGone: gone})
-		// Send it now, so it reaches the browser before the program ends.
-		if f, ok := w.(http.Flusher); ok {
-			// Flush.
-			f.Flush()
-		} // end of the flush check
-	} // end of confirm
+	// What the four share.
+	s := newSysSite(addr, mon, token, desktop)
 	// Hand the four back.
-	return show, cont, ask, confirm
+	return s.show, s.cont, s.ask, s.confirm
 } // end of systemCheckHandlers

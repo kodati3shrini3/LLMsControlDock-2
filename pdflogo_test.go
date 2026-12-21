@@ -47,9 +47,9 @@ func TestPDFHasTheLogoOnTheFirstPageOnly(t *testing.T) {
 	// The declared length.
 	n, _ := strconv.Atoi(string(m[3]))
 	// The size of the embedded logo.
-	if w != 804 || h != 96 {
+	if w != 1210 || h != 120 {
 		// Report the problem.
-		t.Errorf("logo picture is %dx%d, want 804x96", w, h)
+		t.Errorf("logo picture is %dx%d, want 1210x120", w, h)
 	} // end of the size check
 	// The declared length must equal the real length of the packed pixels.
 	if n != len(m[4]) {

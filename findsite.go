@@ -385,7 +385,7 @@ func fetchSitePage(ctx context.Context, path string) (string, error) {
 	// Say who is asking, and nothing else.
 	req.Header.Set("User-Agent", "LLMsControlDock")
 	// Send it.
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := siteClient.Do(req)
 	// No answer: no internet, or the website is down.
 	if err != nil {
 		// Report it.

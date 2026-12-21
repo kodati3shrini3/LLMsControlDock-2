@@ -296,8 +296,8 @@ func snapshotFrom(m installedModel, info showReply, at time.Time) paramSnapshot 
 	var params []snapParam
 	// Convert each saved line.
 	for _, p := range parseParams(info.Parameters) {
-		// Keep name and value.
-		params = append(params, snapParam{Name: p.Name, Value: p.Value})
+		// Keep name and value (the two types have the same fields, so a conversion does it).
+		params = append(params, snapParam(p))
 	} // end of the loop
 	// Hand back.
 	return paramSnapshot{Model: m.Name, DeletedAt: at, Digest: m.Digest, Size: m.Size, Parameters: params}

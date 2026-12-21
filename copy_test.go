@@ -67,7 +67,7 @@ func TestRestorePageHasCopyButtons(t *testing.T) {
 	// The library has the model.
 	f.reg.setReg(manifestPath("alpha", "1b"), 200, "m-alpha")
 	// Delete it.
-	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
+	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage)
 	// The restore page.
 	res := post(t, rig.h, "/restore", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
 	// Its text.

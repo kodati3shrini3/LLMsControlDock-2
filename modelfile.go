@@ -3,13 +3,11 @@ package main
 
 import ( // import lists the packages this file uses.
 	// bytes builds the page in memory before it is sent.
-	"bytes"
 	// html/template builds the page and escapes every inserted text, so a Modelfile can never inject markup.
 	"html/template"
 	// embed stores the page template inside the executable.
 	_ "embed"
 	// log writes the real reason for an error for the person running the program.
-	"log"
 	// net/http provides the request and response types.
 	"net/http"
 	// unicode/utf8 finds a safe place to cut a long text.
@@ -78,23 +76,8 @@ func modelfileHandler(addr ollamaAddress, token string) http.HandlerFunc {
 		data.Size = sizeFromRequest(r)
 		// The texts built in Go, in the chosen language.
 		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("modelfile page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page; the strict policy without scripts stays in place.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(status)
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "modelfile page", data, pageOptions{Status: status})
 	} // end of show
 	// The handler itself.
 	return func(w http.ResponseWriter, r *http.Request) {

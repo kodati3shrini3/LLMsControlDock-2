@@ -6,28 +6,23 @@ import ( // import lists the standard-library packages this file uses.
 	"net/http"
 ) // end of imports
 
-// sizeCookieName is the name of the cookie that remembers the chosen text size in this browser (it holds only the word medium).
+// sizeCookieName is the name of the cookie that remembers the chosen text size in this browser (it holds only the word large; no cookie means Medium).
 const sizeCookieName = "occ_size"
 
 // sizeCookieMaxAge keeps the choice for one year, in seconds.
 const sizeCookieMaxAge = 365 * 24 * 60 * 60
 
-// sizeFromRequest reads the saved text size from the cookie: "medium", or "" for large, which is the browser's own text size (also used for a missing or unknown value).
+// sizeFromRequest reads the saved text size from the cookie: "large" when Large was chosen, otherwise "medium", which is the default (also for a missing, old or unknown value).
 func sizeFromRequest(r *http.Request) string {
 	// Look for the cookie.
 	c, err := r.Cookie(sizeCookieName)
-	// No cookie: follow the browser.
-	if err != nil {
-		// Large is the default.
-		return ""
-	} // end of the cookie check
-	// Only one saved value is known.
-	if c.Value == "medium" {
-		// Medium: 81 percent of the browser's text size.
-		return "medium"
+	// Only one saved value is known: Large.
+	if err == nil && c.Value == "large" {
+		// Large: the browser's own text size.
+		return "large"
 	} // end of the value check
-	// Anything else is ignored, so a damaged cookie can never break the page.
-	return ""
+	// Anything else is Medium, so a damaged cookie can never break the page.
+	return "medium"
 } // end of sizeFromRequest
 
 // sizeHandler handles the POST that the text-size switch sends: it checks where the request came from, checks the page token, saves or clears the choice in a cookie and goes back to the page.
@@ -59,12 +54,12 @@ func sizeHandler(token string) http.HandlerFunc {
 		} // end of the token check
 		// Act on the choice.
 		switch choice := r.PostFormValue("size"); choice {
-		// Medium is remembered.
-		case "medium":
-			// Save the word medium; the cookie is not readable by scripts and is never sent to other sites.
-			http.SetCookie(w, &http.Cookie{Name: sizeCookieName, Value: "medium", Path: "/", MaxAge: sizeCookieMaxAge, HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		// Large and Auto both mean: follow the browser's own text size, so the saved choice is removed.
-		case "large", "auto":
+		// Large is remembered.
+		case "large":
+			// Save the word large; the cookie is not readable by scripts and is never sent to other sites.
+			http.SetCookie(w, &http.Cookie{Name: sizeCookieName, Value: "large", Path: "/", MaxAge: sizeCookieMaxAge, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		// Medium is the default, so the saved choice is removed (Auto is the old word for the same).
+		case "medium", "auto":
 			// An empty value with a negative age deletes the cookie.
 			http.SetCookie(w, &http.Cookie{Name: sizeCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		// Anything else is a mistake.

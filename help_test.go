@@ -199,7 +199,7 @@ func TestHelpPage(t *testing.T) {
 		t.Error("the opening sentence of the Help page is not the short one")
 	} // end of the opening sentence check
 	// The monitor links to the Help page.
-	if _, _, main := get(t, rig.h, http.MethodGet, "/"); !strings.Contains(main, `<a class="brandbtn" href="/help">Help</a>`) {
+	if _, _, main := get(t, rig.h, http.MethodGet, "/"); !strings.Contains(main, `<a class="hbtn hbtn-help" id="helpbtn" href="/help">Help</a>`) {
 		// Report.
 		t.Error("the monitor has no Help button")
 	} // end of the link check
@@ -275,7 +275,7 @@ func TestHelpTopicsAreBanded(t *testing.T) {
 	// Fetch it.
 	_, _, css := get(t, rig.h, http.MethodGet, "/app.css")
 	// The three rules must exist.
-	for _, want := range []string{"details.helptopic:nth-of-type(even) {", "background: var(--cat-bg);", "details.helptopic[open] {", "border-left-color: var(--cat-accent);", "border-left: 6px solid transparent;"} {
+	for _, want := range []string{", summary.helpsum {", "background: var(--band);", "border-left: 2px solid var(--ctl);", ".helptopic {"} {
 		// Look for it.
 		if !strings.Contains(css, want) {
 			// Report.
@@ -290,6 +290,19 @@ func TestHelpTopicsAreBanded(t *testing.T) {
 			t.Errorf("%s is defined %d times, want 3 (light, automatic dark, chosen dark)", name, n)
 		} // end of the count
 	} // end of the loop
+	// The heading band of the suite carries the text of the topic rows: at least 7:1 in both sets.
+	for _, th := range []struct{ name, band, text string }{{"light", "#e9eff8", "#1a1a1a"}, {"dark", "#232d3b", "#ececec"}} {
+		// The band colour must be the one the sheet defines.
+		if !strings.Contains(css, "--band: "+th.band+";") {
+			// Report.
+			t.Errorf("%s: the heading band colour %s is not defined", th.name, th.band)
+		} // end of the colour check
+		// The contrast.
+		if r := contrastOf(th.text, th.band); r < 7 {
+			// Report.
+			t.Errorf("%s: text on the heading band has contrast %.1f, want at least 7", th.name, r)
+		} // end of the contrast check
+	} // end of the band loop
 	// The text must stay readable on the band: at least 7:1 (AAA) in both sets, using the colours the sheet defines.
 	for _, th := range []struct{ name, band, text, muted string }{{"light", "#dbe7f5", "#1a1a1a", "#4a4f57"}, {"dark", "#1f3550", "#ececec", "#b8bdc5"}} {
 		// The band colour must really be the one the sheet defines.

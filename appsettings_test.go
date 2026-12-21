@@ -2,8 +2,12 @@
 package main
 
 import ( // import lists the packages this test file uses.
+	// net splits listen addresses in the checks.
+	"net"
 	// net/http provides status codes.
 	"net/http"
+	// net/http/httptest sends requests to the host-name guard.
+	"net/http/httptest"
 	// net/url builds the forms.
 	"net/url"
 	// os looks at the files the settings write.
@@ -124,7 +128,7 @@ func TestSettingsStoreRoundTrip(t *testing.T) {
 	// The store.
 	s := openSettingsStore(dir, "")
 	// Save some values.
-	want := appSettings{OllamaURL: "http://198.51.100.5:11434", IntervalSeconds: 30, TimeoutSeconds: 10, HistoryMinutes: 60, AllowOthers: true, SaveHistory: true}
+	want := appSettings{OllamaURL: "http://198.51.100.5:11434", IntervalSeconds: 30, TimeoutSeconds: 10, HistoryMinutes: 60, SaveHistory: true}
 	// Put them.
 	if err := s.put(want); err != nil {
 		// Stop.
@@ -189,10 +193,10 @@ func TestSettingsStoreIgnoresBadFiles(t *testing.T) {
 func TestSettingsPageSaves(t *testing.T) {
 	// The rig: the program runs on this computer only.
 	r := newSettingsRig(t, runInfo{Listen: defaultListen, ListenSource: sourceDefault})
-	// The page shows all six settings and the warning.
+	// The page shows all five settings.
 	_, _, body := get(t, r.h, http.MethodGet, "/settings")
 	// The things it must say.
-	for _, w := range []string{"Ollama address", "Check interval (seconds)", "Check timeout (seconds)", "Chart history (minutes)", "Let other machines open this page", "Save check history to a file", "no password", `name="interval"`} {
+	for _, w := range []string{"Ollama address", "Check interval (seconds)", "Check timeout (seconds)", "Chart history (minutes)", "Save check history to a file", `name="interval"`} {
 		// Look for it.
 		if !strings.Contains(body, w) {
 			// Report it.
@@ -312,33 +316,22 @@ func TestSettingsPageSecurity(t *testing.T) {
 	} // end of the unchanged check
 } // end of TestSettingsPageSecurity
 
-// TestSettingsPageRestartNotes checks the notes for values that wait for a restart or are overridden.
+// TestSettingsPageRestartNotes checks the note for a value that waits for a restart.
 func TestSettingsPageRestartNotes(t *testing.T) {
 	// The program runs on this computer only, from the default.
 	r := newSettingsRig(t, runInfo{Listen: defaultListen, ListenSource: sourceDefault})
-	// Save a new address and allow other machines.
-	r.save(t, url.Values{"ollama_url": {"http://198.51.100.5:11434"}, "interval": {"10"}, "timeout": {"5"}, "history": {"30"}, "others": {"yes"}, "savehistory": {"no"}})
-	// The page says both wait for a restart.
+	// Save a new address.
+	r.save(t, url.Values{"ollama_url": {"http://198.51.100.5:11434"}, "interval": {"10"}, "timeout": {"5"}, "history": {"30"}, "savehistory": {"no"}})
+	// The page says it waits for a restart.
 	_, _, body := get(t, r.h, http.MethodGet, "/settings?saved=saved")
 	// The words.
-	for _, w := range []string{"saved: http://198.51.100.5:11434 (used after a restart)", "saved: Yes (used after a restart)", "used the next time the monitor starts"} {
+	for _, w := range []string{"saved: http://198.51.100.5:11434 (used after a restart)", "used the next time the monitor starts"} {
 		// Look for it.
 		if !strings.Contains(body, w) {
 			// Report it.
 			t.Errorf("the page lacks %q", w)
 		} // end of the check
 	} // end of the loop
-	// With -listen given, the saved choice is overridden and says so.
-	r2 := newSettingsRig(t, runInfo{Listen: "127.0.0.1:9000", ListenSource: sourceFlag})
-	// Allow others.
-	r2.save(t, url.Values{"interval": {"10"}, "timeout": {"5"}, "history": {"30"}, "others": {"yes"}, "savehistory": {"no"}})
-	// The page.
-	_, _, body2 := get(t, r2.h, http.MethodGet, "/settings")
-	// The words.
-	if !strings.Contains(body2, "-listen overrides this") {
-		// Report it.
-		t.Errorf("the page does not say that -listen overrides the saved choice")
-	} // end of the override check
 } // end of TestSettingsPageRestartNotes
 
 // TestCheckHistoryFile checks that the history file is written, read after a restart, cut to the window, and deleted when switched off.
@@ -511,49 +504,164 @@ func TestResolveWithSaved(t *testing.T) {
 	} // end of the loop
 } // end of TestResolveWithSaved
 
-// TestChooseListen checks the order: option, saved choice, default.
+// TestChooseListen checks the order: the -listen option when given, otherwise this computer only.
 func TestChooseListen(t *testing.T) {
 	// The option wins.
-	if a, s := chooseListen("127.0.0.1:9", true, true); a != "127.0.0.1:9" || s != sourceFlag {
+	if a, s := chooseListen("127.0.0.1:9", true); a != "127.0.0.1:9" || s != sourceFlag {
 		// Report it.
 		t.Errorf("option: %q %q", a, s)
 	} // end of the option check
-	// The saved choice opens the page.
-	if a, s := chooseListen(defaultListen, false, true); a != openListen || s != sourceSaved {
-		// Report it.
-		t.Errorf("saved: %q %q", a, s)
-	} // end of the saved check
-	// The default.
-	if a, s := chooseListen(defaultListen, false, false); a != defaultListen || s != sourceDefault {
+	// The default is this computer only.
+	if a, s := chooseListen(defaultListen, false); a != defaultListen || s != sourceDefault {
 		// Report it.
 		t.Errorf("default: %q %q", a, s)
 	} // end of the default check
 } // end of TestChooseListen
 
-// TestLanHostGuard checks the Host rules for a page that is open to the network.
-func TestLanHostGuard(t *testing.T) {
-	// Open and closed listen addresses.
-	for listen, want := range map[string]bool{"0.0.0.0:8765": true, "192.0.2.5:8765": true, "127.0.0.1:8765": false, "localhost:8765": false, "[::1]:8765": false} {
-		// Compare.
-		if got := lanListen(listen); got != want {
+// TestCheckLocalListen checks that only this computer's own addresses are accepted for -listen, and that every other address is refused with a message that points to the SSH tunnel.
+func TestCheckLocalListen(t *testing.T) {
+	// Addresses that keep the page on this computer.
+	for _, ok := range []string{"127.0.0.1:8765", "127.0.0.1:0", "localhost:8799", "LOCALHOST:8799", "[::1]:8765"} {
+		// They pass.
+		if err := checkLocalListen(ok); err != nil {
 			// Report it.
-			t.Errorf("lanListen(%q) = %v", listen, got)
+			t.Errorf("checkLocalListen(%q) refused a local address: %v", ok, err)
+		} // end of the pass check
+	} // end of the local loop
+	// Addresses that would open the page to the network, and texts that are not addresses at all.
+	for _, bad := range []string{"0.0.0.0:8765", "[::]:8765", ":8765", "192.0.2.5:8765", "198.51.100.7:80", "example.com:8765", "127.0.0.1.evil.example:8765", "127.0.0.1", "nonsense", ""} {
+		// They are refused.
+		err := checkLocalListen(bad)
+		// Not refused.
+		if err == nil {
+			// Report it.
+			t.Errorf("checkLocalListen(%q) accepted an address that is not local", bad)
+			// Next one.
+			continue
+		} // end of the refusal check
+		// A refusal of a well-formed address names the tunnel as the way to reach the page from elsewhere.
+		if _, _, splitErr := net.SplitHostPort(bad); splitErr == nil && !strings.Contains(err.Error(), "SSH tunnel") {
+			// Report it.
+			t.Errorf("the refusal of %q does not mention the SSH tunnel: %v", bad, err)
+		} // end of the message check
+	} // end of the bad loop
+} // end of TestCheckLocalListen
+
+// TestHostGuardIsLocalOnly checks that the Host header check accepts only this computer's own names, whatever the port rules say about other machines.
+func TestHostGuardIsLocalOnly(t *testing.T) {
+	// A handler that says yes to everything that reaches it.
+	h := hostGuard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }), "127.0.0.1:8765")
+	// Names that must pass and names that must be refused.
+	for host, want := range map[string]int{"127.0.0.1:8765": 200, "localhost:8765": 200, "[::1]:8765": 200, "192.0.2.20:8765": 403, "evil.example:8765": 403, "evil.example": 403, "localhost:9999": 403} {
+		// A request with that Host header.
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		// Set the name.
+		req.Host = host
+		// Send it.
+		rec := httptest.NewRecorder()
+		// Run the guard.
+		h.ServeHTTP(rec, req)
+		// Compare.
+		if rec.Code != want {
+			// Report it.
+			t.Errorf("Host %q: status %d, want %d", host, rec.Code, want)
 		} // end of the compare
 	} // end of the loop
-	// The Host headers.
-	for host, want := range map[string]bool{"192.0.2.20:8765": true, "localhost:8765": true, "[fe80::1]:8765": true, "evil.example:8765": false, "192.0.2.20:9999": false, "evil.example": false} {
-		// Compare.
-		if got := lanHostOK(host, "8765"); got != want {
+	// This computer's own host name is not a local name either: it is how other machines would reach it.
+	if name, err := os.Hostname(); err == nil && name != "" {
+		// A request with the host name.
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		// Set the name.
+		req.Host = name + ":8765"
+		// Send it.
+		rec := httptest.NewRecorder()
+		// Run the guard.
+		h.ServeHTTP(rec, req)
+		// Refused.
+		if rec.Code != http.StatusForbidden {
 			// Report it.
-			t.Errorf("lanHostOK(%q) = %v", host, got)
+			t.Errorf("the computer's own host name %q was accepted (status %d)", name, rec.Code)
 		} // end of the compare
-	} // end of the loop
-	// This computer's own name is accepted.
-	if name, err := os.Hostname(); err == nil && name != "" && !lanHostOK(name+":8765", "8765") {
-		// Report it.
-		t.Errorf("own host name %q refused", name)
 	} // end of the name check
-} // end of TestLanHostGuard
+} // end of TestHostGuardIsLocalOnly
+
+// TestOldNetworkSettingIsIgnored checks that a settings file written by an older version, with "allow_others": true, still loads, keeps its other values, never opens the page to the network, and loses the old value at the next save.
+func TestOldNetworkSettingIsIgnored(t *testing.T) {
+	// A folder with an old settings file.
+	dir := t.TempDir()
+	// The old content: a saved interval and the removed network setting.
+	if err := os.WriteFile(filepath.Join(dir, settingsFileName), []byte(`{"interval_seconds":30,"allow_others":true}`), 0o600); err != nil {
+		// Stop.
+		t.Fatal(err)
+	} // end of the write check
+	// Open the store.
+	s := openSettingsStore(dir, "")
+	// The note says nothing went wrong: the file is not refused as a whole.
+	if s.note != "" {
+		// Report it.
+		t.Errorf("an old settings file was refused: %q", s.note)
+	} // end of the note check
+	// The other value survives.
+	if got := s.get().IntervalSeconds; got != 30 {
+		// Report it.
+		t.Errorf("interval = %d, want 30", got)
+	} // end of the value check
+	// The listen address does not depend on any saved value.
+	if a, src := chooseListen(defaultListen, false); a != defaultListen || src != sourceDefault {
+		// Report it.
+		t.Errorf("listen = %q from %q", a, src)
+	} // end of the listen check
+	// Saving again writes the file without the old name.
+	if err := s.put(s.get()); err != nil {
+		// Stop.
+		t.Fatal(err)
+	} // end of the save check
+	// Read the file.
+	raw, err := os.ReadFile(filepath.Join(dir, settingsFileName))
+	// It must be readable.
+	if err != nil {
+		// Stop.
+		t.Fatal(err)
+	} // end of the read check
+	// The old name is gone.
+	if strings.Contains(string(raw), "allow_others") {
+		// Report it.
+		t.Errorf("the old setting is still in the file: %s", raw)
+	} // end of the name check
+} // end of TestOldNetworkSettingIsIgnored
+
+// TestSettingsPageHasNoNetworkSwitch checks that the Settings page offers no way to open the page to other machines, in all three languages, and that a posted "others=yes" changes nothing.
+func TestSettingsPageHasNoNetworkSwitch(t *testing.T) {
+	// The rig.
+	r := newSettingsRig(t, runInfo{Listen: defaultListen, ListenSource: sourceDefault})
+	// Each language.
+	for _, lang := range []string{"en", "de", "fr"} {
+		// The page in that language.
+		_, _, body := get(t, r.h, http.MethodGet, "/settings?lang="+lang)
+		// The old switch, its warning and its field must be gone.
+		for _, gone := range []string{`name="others"`, "other machines", "anderen Rechnern", "autres machines", "no password", "kein Passwort"} {
+			// Found.
+			if strings.Contains(body, gone) {
+				// Report it.
+				t.Errorf("%s: the settings page still contains %q", lang, gone)
+			} // end of the check
+		} // end of the word loop
+	} // end of the language loop
+	// A posted old field is ignored and nothing about it is saved.
+	r.save(t, url.Values{"interval": {"30"}, "timeout": {"8"}, "history": {"60"}, "others": {"yes"}, "savehistory": {"no"}})
+	// Read the saved file.
+	raw, err := os.ReadFile(filepath.Join(r.dir, settingsFileName))
+	// It must be readable.
+	if err != nil {
+		// Stop.
+		t.Fatal(err)
+	} // end of the read check
+	// Nothing about the network was saved.
+	if strings.Contains(string(raw), "others") {
+		// Report it.
+		t.Errorf("a posted network value was saved: %s", raw)
+	} // end of the content check
+} // end of TestSettingsPageHasNoNetworkSwitch
 
 // TestSettingsLinkAndArrow checks that the main page links to the Settings page and that the Settings page has the back arrow.
 func TestSettingsLinkAndArrow(t *testing.T) {

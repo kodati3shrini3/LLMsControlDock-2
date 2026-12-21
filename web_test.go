@@ -201,6 +201,12 @@ func TestSecurityHeaders(t *testing.T) {
 		"Referrer-Policy": "no-referrer",
 		// No caching.
 		"Cache-Control": "no-store",
+		// Features the program never uses are switched off.
+		"Permissions-Policy": permissionsPolicy,
+		// Own browsing context.
+		"Cross-Origin-Opener-Policy": "same-origin",
+		// Only this origin may load the program's resources.
+		"Cross-Origin-Resource-Policy": "same-origin",
 	} // end of the header table
 	// Check three different replies: the page, the stylesheet and a 404.
 	for _, path := range []string{"/", "/app.css", "/nothing-here"} {

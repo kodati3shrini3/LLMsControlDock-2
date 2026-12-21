@@ -112,7 +112,7 @@ func TestSourceOnTheMainPage(t *testing.T) {
 	// Its heading cell.
 	cell := row[:strings.Index(row, "</th>")]
 	// The order.
-	if strings.Index(cell, "Ollama user") < 0 || strings.Index(cell, "Ollama user") > strings.Index(cell, "Small model") {
+	if !strings.Contains(cell, "Ollama user") || strings.Index(cell, "Ollama user") > strings.Index(cell, "Small model") {
 		// Report it.
 		t.Errorf("the source is not first in the tags of the community model")
 	} // end of the order check

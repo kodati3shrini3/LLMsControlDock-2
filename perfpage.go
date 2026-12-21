@@ -5,7 +5,6 @@ import ( // import lists the standard-library packages this file uses.
 	// context carries the time limit of the clean-up.
 	"context"
 	// bytes builds the page in memory before it is sent.
-	"bytes"
 	// embed stores the page template inside the executable.
 	_ "embed"
 	// fmt builds formatted text.
@@ -13,7 +12,6 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template builds the page and escapes every inserted text.
 	"html/template"
 	// log writes the real reason for an error for the person running the program.
-	"log"
 	// math measures the size of a change.
 	"math"
 	// net/http provides the request and response types.
@@ -455,302 +453,357 @@ func historyTable(runs []perfRun, kind string) ([]string, [][]string) {
 	return cols, rows
 } // end of historyTable
 
-// perfHandlers builds the six handlers: the start page (changes nothing), the run, the two steps of clearing all saved results, and the two steps of clearing one model's results; the history folder receives a safety copy of whatever is removed.
-func perfHandlers(addr ollamaAddress, token string, store *perfStore, hist *historyStore) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
-	// Read the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("performance").Funcs(i18nFuncs).Parse(performanceTemplateText + tipsTemplateText + langbarTemplateText))
-	// The help bubbles never change, so build them once, each with an element name that is unique on the page.
+// perfSite holds what the six performance handlers share: where Ollama is, the page token, the stores, the page template and the help bubbles.
+type perfSite struct {
+	// addr is where Ollama listens.
+	addr ollamaAddress
+	// token is the page token that every form must carry.
+	token string
+	// store holds the saved test results.
+	store *perfStore
+	// hist receives a safety copy of whatever is removed.
+	hist *historyStore
+	// page is the template of the performance pages.
+	page *template.Template
+	// tips are the help bubbles, built once because they never change.
+	tips map[string]tipView
+} // end of perfSite
+
+// perfTips builds the help bubbles of the performance page: one for each indicator, and the loaded context column that is shared with the Loaded table, each with an element name that is unique on the page.
+func perfTips() map[string]tipView {
+	// The bubbles by heading.
 	tips := map[string]tipView{}
-	// One for each indicator, and the loaded context column that is shared with the Loaded table.
+	// One for each heading.
 	for i, h := range append(append([]string{}, perfHeadings...), "Loaded context length") {
 		// Build it.
 		tips[h] = makeTip(fmt.Sprintf("tip-perf-%d", i), h)
 	} // end of the loop
-	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
-	show := func(w http.ResponseWriter, r *http.Request, status int, data perfPage) {
-		// Add what every version needs.
-		data.Theme, data.Token = themeFromRequest(r), token
-		data.Lang = langFromRequest(r)
-		// The saved text size, from the cookie; empty means the browser's own size.
-		data.Size = sizeFromRequest(r)
-		// Turn the texts built in Go into the chosen language (nothing happens in English).
-		// Give every group the language, because its template runs on the group and not on the page.
-		for i := range data.Groups {
-			// Set it.
-			data.Groups[i].Lang = data.Lang
-		} // end of the groups loop
-		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason for the person running the program.
-			log.Printf("performance page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// The start page may run the monitor's own waiting-message script, and nothing else.
-		if data.Kind == "start" {
-			// Replace the strict policy by the one that allows the script file.
-			w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		} // end of the script policy
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(status)
-		// Send the finished page.
-		w.Write(buf.Bytes())
-	} // end of show
-	// check runs the checks the start and the run share: the form, the model installed, not loaded, and able to be tested; it also returns what Ollama says about the model; ok is false after a page was shown.
-	check := func(w http.ResponseWriter, r *http.Request) (string, bool, modelDetails, bool) {
-		// The form checks: same page, valid token, sensible model name.
-		name, ok := readModelForm(w, r, token)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return "", false, modelDetails{}, false
-		} // end of the form checks
-		// Read the installed models now, not what the page showed earlier.
-		installed, err := fetchInstalled(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return "", false, modelDetails{}, false
-		} // end of the installed read check
-		// The model must exist.
-		m, found := findInstalled(installed, name)
-		// Not installed.
-		if !found {
-			// Say so.
-			show(w, r, http.StatusOK, perfPage{Kind: "notinstalled", Model: name})
-			// Stop here.
-			return "", false, modelDetails{}, false
-		} // end of the installed check
-		// Read the loaded models.
-		loaded, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return "", false, modelDetails{}, false
-		} // end of the loaded read check
-		// A loaded model may be in use: the test is refused.
-		if _, ok := findLoaded(loaded, name); ok {
-			// Say so.
-			show(w, r, http.StatusOK, perfPage{Kind: "loaded", Model: name})
-			// Stop here.
-			return "", false, modelDetails{}, false
-		} // end of the loaded check
-		// Which kind of test fits the model.
-		switch categorize(m.Capabilities) {
-		// Embedding models are tested by embedding.
-		case categoryEmbedding:
-			// An embedding test.
-			return name, true, m.Details, true
-		// Models that write text.
-		case categoryText, categoryMultimodal:
-			// A generate test.
-			return name, false, m.Details, true
-		} // end of the switch
-		// Anything else cannot be tested.
-		show(w, r, http.StatusOK, perfPage{Kind: "unsupported", Model: name})
+	// All of them.
+	return tips
+} // end of perfTips
+
+// newPerfSite reads the template once, together with the shared help-bubble templates; Must stops the program at start-up if it is broken, which a test would catch first.
+func newPerfSite(addr ollamaAddress, token string, store *perfStore, hist *historyStore) *perfSite {
+	// The template.
+	page := template.Must(template.New("performance").Funcs(i18nFuncs).Parse(performanceTemplateText + tipsTemplateText + langbarTemplateText))
+	// The finished site.
+	return &perfSite{addr: addr, token: token, store: store, hist: hist, page: page, tips: perfTips()}
+} // end of newPerfSite
+
+// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
+func (s *perfSite) show(w http.ResponseWriter, r *http.Request, status int, data perfPage) {
+	// Add what every version needs.
+	data.Theme, data.Token = themeFromRequest(r), s.token
+	data.Lang = langFromRequest(r)
+	// The saved text size, from the cookie; empty means the browser's own size.
+	data.Size = sizeFromRequest(r)
+	// Turn the texts built in Go into the chosen language (nothing happens in English).
+	// Give every group the language, because its template runs on the group and not on the page.
+	for i := range data.Groups {
+		// Set it.
+		data.Groups[i].Lang = data.Lang
+	} // end of the groups loop
+	data.localize()
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "performance page", data, pageOptions{Status: status, Policy: policyIf(data.Kind == "start", contentSecurityPolicyWithScript)})
+} // end of show
+
+// perfTarget is the model a test is about and how it is tested.
+type perfTarget struct {
+	// name is the model name.
+	name string
+	// embedding is true when the model is tested by embedding.
+	embedding bool
+	// info is what Ollama says about the model.
+	info modelDetails
+} // end of perfTarget
+
+// judgeModel decides from what Ollama has now whether an installed model can be tested; ok is false when page is the answer to show instead.
+func judgeModel(name string, m installedModel, loaded []loadedModel) (t perfTarget, page perfPage, ok bool) {
+	// A loaded model may be in use: the test is refused.
+	if _, isLoaded := findLoaded(loaded, name); isLoaded {
+		// Say so.
+		return perfTarget{}, perfPage{Kind: "loaded", Model: name}, false
+	} // end of the loaded check
+	// Which kind of test fits the model.
+	switch categorize(m.Capabilities) {
+	// Embedding models are tested by embedding.
+	case categoryEmbedding:
+		// An embedding test.
+		return perfTarget{name: name, embedding: true, info: m.Details}, perfPage{}, true
+	// Models that write text.
+	case categoryText, categoryMultimodal:
+		// A generate test.
+		return perfTarget{name: name, info: m.Details}, perfPage{}, true
+	} // end of the switch
+	// Anything else cannot be tested.
+	return perfTarget{}, perfPage{Kind: "unsupported", Model: name}, false
+} // end of judgeModel
+
+// check runs the checks the start and the run share: the form, the model installed, not loaded, and able to be tested; ok is false after a page was shown.
+func (s *perfSite) check(w http.ResponseWriter, r *http.Request) (perfTarget, bool) {
+	// The form checks: same page, valid token, sensible model name.
+	name, ok := readModelForm(w, r, s.token)
+	// A refusal was already sent.
+	if !ok {
 		// Stop here.
-		return "", false, modelDetails{}, false
-	} // end of check
-	// historyFor fills the history part of a page for one model.
-	historyFor := func(p *perfPage, name string, embedding bool) {
-		// The kind.
-		kind := "generate"
-		// An embedding model.
-		if embedding {
-			// Its kind.
-			kind = "embedding"
-		} // end of the kind check
-		// The table.
-		p.HistoryCols, p.HistoryRows = historyTable(store.forModel(name, kind), kind)
-		// The count of all saved runs.
-		p.HistoryCount = store.count()
-		// Where the history lives.
-		path, note := store.where()
-		// A file, or the reason there is none.
-		if path != "" {
-			// Say where.
-			p.SaveNote = "Results are saved in " + path + " (numbers only; the last " + fmt.Sprint(maxHistoryRuns) + " runs are kept)."
-		} else {
-			// The reason.
-			p.SaveNote = note
-		} // end of the path check
-	} // end of historyFor
-	// start is the first step: it explains the test and the risks, and shows earlier results; it changes nothing.
-	start := func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		name, embedding, _, ok := check(w, r)
-		// A page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// The page.
-		p := perfPage{Kind: "start", Model: name, Embedding: embedding, Duration: "usually under a minute; a very large model can take several minutes to load"}
-		// What the machine looks like now: a busy machine gets a warning.
-		p.BusyReason = busyReason(snapshotMachine(r.Context(), isLocalAddress(addr.URL)))
-		// The history.
-		historyFor(&p, name, embedding)
+		return perfTarget{}, false
+	} // end of the form checks
+	// Read the installed models now, not what the page showed earlier.
+	installed, err := fetchInstalled(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// Ollama could not be read.
+	if err != nil {
+		// Show the plain reason.
+		s.show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: name, Detail: err.Error()})
+		// Stop here.
+		return perfTarget{}, false
+	} // end of the installed read check
+	// The model must exist.
+	m, found := findInstalled(installed, name)
+	// Not installed.
+	if !found {
+		// Say so.
+		s.show(w, r, http.StatusOK, perfPage{Kind: "notinstalled", Model: name})
+		// Stop here.
+		return perfTarget{}, false
+	} // end of the installed check
+	// Read the loaded models.
+	loaded, err := fetchLoaded(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// Ollama could not be read.
+	if err != nil {
+		// Show the plain reason.
+		s.show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: name, Detail: err.Error()})
+		// Stop here.
+		return perfTarget{}, false
+	} // end of the loaded read check
+	// The decision from what was read.
+	t, page, ok := judgeModel(name, m, loaded)
+	// A page is the answer.
+	if !ok {
 		// Show it.
-		show(w, r, http.StatusOK, p)
-	} // end of start
-	// run is the second step: it runs the test, saves the numbers and shows them.
-	run := func(w http.ResponseWriter, r *http.Request) {
-		// The checks.
-		name, embedding, info, ok := check(w, r)
-		// A page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// Only one test at a time.
-		if !testLock.TryLock() {
-			// Say so.
-			show(w, r, http.StatusOK, perfPage{Kind: "running", Model: name})
-			// Stop here.
-			return
-		} // end of the lock check
-		// Release it when done.
-		defer testLock.Unlock()
-		// Tell the Stop page that a test is running, and how to undo it: unload the model the test loaded.
-		defer activeWork.begin("a performance test of "+name+" (Stop cancels it and unloads the model first)", func(ctx context.Context) {
-			// Ask Ollama to unload the model; the answer does not matter here.
-			unloadModel(ctx, addr.URL, name, defaultCheckTimeout)
-			// Wait until it is really gone, within the time limit.
-			waitUntilGone(ctx, addr.URL, name, defaultCheckTimeout)
-		})()
-		// The Ollama version, for the record.
-		version := checkOllama(r.Context(), addr.URL, defaultCheckTimeout).Version
-		// Run the test.
-		res, err := performTest(r.Context(), addr.URL, name, embedding, version, info)
-		// The test failed.
-		if err != nil {
-			// Show the plain reason; the model was unloaded again by the test itself.
-			show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: name, Detail: err.Error(), LeftLoaded: res.LeftLoaded})
-			// Stop here.
-			return
-		} // end of the failure check
-		// The previous run of the same model, kind and prompt, found before this one is added.
-		var prev *perfRun
-		// Newest first.
-		for _, old := range store.forModel(name, res.Kind) {
-			// Only runs with the same prompt are comparable.
-			if old.PromptVersion == res.PromptVersion {
-				// Keep a copy.
-				o := old
-				// This is it.
-				prev = &o
-				// Stop looking.
-				break
-			} // end of the prompt check
-		} // end of the loop
-		// Save the numbers.
-		saveErr := store.add(res)
-		// The page.
-		p := perfPage{Kind: "result", Model: name, Embedding: embedding, Groups: buildGroups(res, prev, tips), BusyReason: res.BusyReason, LeftLoaded: res.LeftLoaded}
-		// The history.
-		historyFor(&p, name, embedding)
-		// A save problem is told plainly.
-		if saveErr != nil {
-			// Say so.
-			p.SaveNote = "The result could not be saved to the file (" + saveErr.Error() + "), so it is kept only until the monitor stops."
-		} // end of the save check
-		// Show it.
-		show(w, r, http.StatusOK, p)
-	} // end of run
-	// clearAsk is the first step of clearing everything: it shows what would be lost and changes nothing.
-	clearAsk := func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		name, ok := readModelForm(w, r, token)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the form checks
-		// Whether a safety copy can be kept.
-		plan, bad := removalPlan(hist)
-		// Show the question with its consequences.
-		show(w, r, http.StatusOK, perfPage{Kind: "clearask", Model: name, HistoryCount: store.count(), Summaries: store.summaries("", name), CompareNow: store.testedModels(), RemoveCount: store.countModel(name), CopyPlan: plan, CopyPlanBad: bad})
-	} // end of clearAsk
-	// clearDo is the second step: it keeps a copy, then removes every saved run.
-	clearDo := func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		name, ok := readModelForm(w, r, token)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the form checks
-		// Everything that is about to go.
-		runs := store.all()
-		// Keep a copy first; a failure is reported but does not stop the confirmed removal.
-		file, copyErr := keepCopy(hist, "", runs, time.Now())
-		// Remove everything.
-		if err := store.clear(); err != nil {
-			// Say why.
-			show(w, r, http.StatusInternalServerError, perfPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the clear check
-		// Say it is done.
-		show(w, r, http.StatusOK, perfPage{Kind: "cleared", Model: name, RemoveCount: len(runs), CopyFile: file, CopyErr: copyErr})
-	} // end of clearDo
-	// clearOneAsk is the first step of clearing one model's results: it shows what would be lost and changes nothing.
-	clearOneAsk := func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		name, ok := readModelForm(w, r, token)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the form checks
-		// How many results this model has.
-		n := store.countModel(name)
-		// Nothing saved for it.
-		if n == 0 {
-			// Say so.
-			show(w, r, http.StatusOK, perfPage{Kind: "clearonenone", Model: name})
-			// Stop here.
-			return
-		} // end of the empty check
-		// Whether a safety copy can be kept.
-		plan, bad := removalPlan(hist)
-		// Show the question with its consequences.
-		show(w, r, http.StatusOK, perfPage{Kind: "clearoneask", Model: name, RemoveCount: n, OtherCount: store.count() - n, Summaries: store.summaries(name, name), InCompare: store.inCompare(name), CopyPlan: plan, CopyPlanBad: bad})
-	} // end of clearOneAsk
-	// clearOneDo is the second step: it keeps a copy, then removes the results of this model only.
-	clearOneDo := func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		name, ok := readModelForm(w, r, token)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the form checks
-		// Keep a copy first; a failure is reported but does not stop the confirmed removal.
-		file, copyErr := keepCopy(hist, name, store.runsOf(name), time.Now())
-		// Remove this model's results.
-		n, err := store.removeModel(name)
-		// A failure to save.
-		if err != nil {
-			// Say why.
-			show(w, r, http.StatusInternalServerError, perfPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the remove check
-		// Say it is done.
-		show(w, r, http.StatusOK, perfPage{Kind: "clearonedone", Model: name, RemoveCount: n, CopyFile: file, CopyErr: copyErr})
-	} // end of clearOneDo
-	// Hand the six handlers back.
-	return start, run, clearAsk, clearDo, clearOneAsk, clearOneDo
+		s.show(w, r, http.StatusOK, page)
+		// Stop here.
+		return perfTarget{}, false
+	} // end of the judgement
+	// The model can be tested.
+	return t, true
+} // end of check
+
+// historySaveNote says where the results are saved, or why they are not.
+func historySaveNote(path, note string) string {
+	// A file: say where.
+	if path != "" {
+		// The sentence.
+		return "Results are saved in " + path + " (numbers only; the last " + fmt.Sprint(maxHistoryRuns) + " runs are kept)."
+	} // end of the path check
+	// The reason there is no file.
+	return note
+} // end of historySaveNote
+
+// historyFor fills the history part of a page for one model.
+func (s *perfSite) historyFor(p *perfPage, name string, embedding bool) {
+	// The kind.
+	kind := "generate"
+	// An embedding model.
+	if embedding {
+		// Its kind.
+		kind = "embedding"
+	} // end of the kind check
+	// The table.
+	p.HistoryCols, p.HistoryRows = historyTable(s.store.forModel(name, kind), kind)
+	// The count of all saved runs.
+	p.HistoryCount = s.store.count()
+	// Where the history lives.
+	path, note := s.store.where()
+	// A file, or the reason there is none.
+	p.SaveNote = historySaveNote(path, note)
+} // end of historyFor
+
+// start is the first step: it explains the test and the risks, and shows earlier results; it changes nothing.
+func (s *perfSite) start(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	t, ok := s.check(w, r)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// The page.
+	p := perfPage{Kind: "start", Model: t.name, Embedding: t.embedding, Duration: "usually under a minute; a very large model can take several minutes to load"}
+	// What the machine looks like now: a busy machine gets a warning.
+	p.BusyReason = busyReason(snapshotMachine(r.Context(), isLocalAddress(s.addr.URL)))
+	// The history.
+	s.historyFor(&p, t.name, t.embedding)
+	// Show it.
+	s.show(w, r, http.StatusOK, p)
+} // end of start
+
+// previousRun finds the newest earlier run with the same prompt as the new one; the runs are newest first, and only runs with the same prompt are comparable.
+func previousRun(runs []perfRun, res perfRun) *perfRun {
+	// Newest first.
+	for _, old := range runs {
+		// Only runs with the same prompt are comparable.
+		if old.PromptVersion == res.PromptVersion {
+			// Keep a copy.
+			o := old
+			// This is it.
+			return &o
+		} // end of the prompt check
+	} // end of the loop
+	// None.
+	return nil
+} // end of previousRun
+
+// measure runs the test, saves the numbers and shows them; the caller holds the test lock.
+func (s *perfSite) measure(w http.ResponseWriter, r *http.Request, t perfTarget) {
+	// The Ollama version, for the record.
+	version := checkOllama(r.Context(), s.addr.URL, defaultCheckTimeout).Version
+	// Run the test.
+	res, err := performTest(r.Context(), s.addr.URL, t.name, t.embedding, version, t.info)
+	// The test failed.
+	if err != nil {
+		// Show the plain reason; the model was unloaded again by the test itself.
+		s.show(w, r, http.StatusBadGateway, perfPage{Kind: "error", Model: t.name, Detail: err.Error(), LeftLoaded: res.LeftLoaded})
+		// Stop here.
+		return
+	} // end of the failure check
+	// The previous run of the same model, kind and prompt, found before this one is added.
+	prev := previousRun(s.store.forModel(t.name, res.Kind), res)
+	// Save the numbers.
+	saveErr := s.store.add(res)
+	// The page.
+	p := perfPage{Kind: "result", Model: t.name, Embedding: t.embedding, Groups: buildGroups(res, prev, s.tips), BusyReason: res.BusyReason, LeftLoaded: res.LeftLoaded}
+	// The history.
+	s.historyFor(&p, t.name, t.embedding)
+	// A save problem is told plainly.
+	if saveErr != nil {
+		// Say so.
+		p.SaveNote = "The result could not be saved to the file (" + saveErr.Error() + "), so it is kept only until the monitor stops."
+	} // end of the save check
+	// Show it.
+	s.show(w, r, http.StatusOK, p)
+} // end of measure
+
+// run is the second step: it runs the test, saves the numbers and shows them.
+func (s *perfSite) run(w http.ResponseWriter, r *http.Request) {
+	// The checks.
+	t, ok := s.check(w, r)
+	// A page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// Only one test at a time.
+	if !testLock.TryLock() {
+		// Say so.
+		s.show(w, r, http.StatusOK, perfPage{Kind: "running", Model: t.name})
+		// Stop here.
+		return
+	} // end of the lock check
+	// Release it when done.
+	defer testLock.Unlock()
+	// Tell the Stop page that a test is running, and how to undo it: unload the model the test loaded.
+	defer activeWork.begin("a performance test of "+t.name+" (Stop cancels it and unloads the model first)", func(ctx context.Context) {
+		// Ask Ollama to unload the model; the answer does not matter here.
+		unloadModel(ctx, s.addr.URL, t.name, defaultCheckTimeout)
+		// Wait until it is really gone, within the time limit.
+		waitUntilGone(ctx, s.addr.URL, t.name, defaultCheckTimeout)
+	})()
+	// Run the test and show the result.
+	s.measure(w, r, t)
+} // end of run
+
+// clearAsk is the first step of clearing everything: it shows what would be lost and changes nothing.
+func (s *perfSite) clearAsk(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	name, ok := readModelForm(w, r, s.token)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form checks
+	// Whether a safety copy can be kept.
+	plan, bad := removalPlan(s.hist)
+	// Show the question with its consequences.
+	s.show(w, r, http.StatusOK, perfPage{Kind: "clearask", Model: name, HistoryCount: s.store.count(), Summaries: s.store.summaries("", name), CompareNow: s.store.testedModels(), RemoveCount: s.store.countModel(name), CopyPlan: plan, CopyPlanBad: bad})
+} // end of clearAsk
+
+// clearDo is the second step: it keeps a copy, then removes every saved run.
+func (s *perfSite) clearDo(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	name, ok := readModelForm(w, r, s.token)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form checks
+	// Everything that is about to go.
+	runs := s.store.all()
+	// Keep a copy first; a failure is reported but does not stop the confirmed removal.
+	file, copyErr := keepCopy(s.hist, "", runs, time.Now())
+	// Remove everything.
+	if err := s.store.clear(); err != nil {
+		// Say why.
+		s.show(w, r, http.StatusInternalServerError, perfPage{Kind: "error", Model: name, Detail: err.Error()})
+		// Stop here.
+		return
+	} // end of the clear check
+	// Say it is done.
+	s.show(w, r, http.StatusOK, perfPage{Kind: "cleared", Model: name, RemoveCount: len(runs), CopyFile: file, CopyErr: copyErr})
+} // end of clearDo
+
+// clearOneAsk is the first step of clearing one model's results: it shows what would be lost and changes nothing.
+func (s *perfSite) clearOneAsk(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	name, ok := readModelForm(w, r, s.token)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form checks
+	// How many results this model has.
+	n := s.store.countModel(name)
+	// Nothing saved for it.
+	if n == 0 {
+		// Say so.
+		s.show(w, r, http.StatusOK, perfPage{Kind: "clearonenone", Model: name})
+		// Stop here.
+		return
+	} // end of the empty check
+	// Whether a safety copy can be kept.
+	plan, bad := removalPlan(s.hist)
+	// Show the question with its consequences.
+	s.show(w, r, http.StatusOK, perfPage{Kind: "clearoneask", Model: name, RemoveCount: n, OtherCount: s.store.count() - n, Summaries: s.store.summaries(name, name), InCompare: s.store.inCompare(name), CopyPlan: plan, CopyPlanBad: bad})
+} // end of clearOneAsk
+
+// clearOneDo is the second step: it keeps a copy, then removes the results of this model only.
+func (s *perfSite) clearOneDo(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	name, ok := readModelForm(w, r, s.token)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the form checks
+	// Keep a copy first; a failure is reported but does not stop the confirmed removal.
+	file, copyErr := keepCopy(s.hist, name, s.store.runsOf(name), time.Now())
+	// Remove this model's results.
+	n, err := s.store.removeModel(name)
+	// A failure to save.
+	if err != nil {
+		// Say why.
+		s.show(w, r, http.StatusInternalServerError, perfPage{Kind: "error", Model: name, Detail: err.Error()})
+		// Stop here.
+		return
+	} // end of the remove check
+	// Say it is done.
+	s.show(w, r, http.StatusOK, perfPage{Kind: "clearonedone", Model: name, RemoveCount: n, CopyFile: file, CopyErr: copyErr})
+} // end of clearOneDo
+
+// perfHandlers builds the six handlers: the start page (changes nothing), the run, the two steps of clearing all saved results, and the two steps of clearing one model's results; the history folder receives a safety copy of whatever is removed.
+func perfHandlers(addr ollamaAddress, token string, store *perfStore, hist *historyStore) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
+	// What the six share.
+	s := newPerfSite(addr, token, store, hist)
+	// Hand the six back.
+	return s.start, s.run, s.clearAsk, s.clearDo, s.clearOneAsk, s.clearOneDo
 } // end of perfHandlers

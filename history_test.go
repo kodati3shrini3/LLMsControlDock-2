@@ -96,7 +96,7 @@ func TestDeleteSavesSnapshotFirst(t *testing.T) {
 	// The rig.
 	rig, f, dir := delRig(t)
 	// Delete alpha.
-	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage))
+	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage))
 	// The done page names the snapshot file.
 	if !strings.Contains(body, "A snapshot of its inference parameters was saved in the history folder") || !strings.Contains(body, "_alpha-1b_deleted.json") {
 		// Report it.
@@ -175,7 +175,7 @@ func TestDeleteWithoutSnapshotIsReported(t *testing.T) {
 	// Make show fail.
 	f.failShow = true
 	// Delete alpha.
-	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage))
+	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage))
 	// The honest note and the deletion.
 	if !strings.Contains(body, "No snapshot of its inference parameters was saved") || !strings.Contains(body, "Done.") || f.calls() != 1 {
 		// Report it.
@@ -193,7 +193,7 @@ func TestDeleteWithoutSnapshotIsReported(t *testing.T) {
 	// The blocker.
 	os.WriteFile(filepath.Join(dir2, historyDirName), []byte("x"), 0o600)
 	// Delete alpha.
-	body = bodyOf(post(t, rig2.h, "/delete/confirm", url.Values{"token": {rig2.token}, "model": {"alpha:1b"}}, fromThisPage))
+	body = bodyOf(post(t, rig2.h, "/delete/confirm", url.Values{"token": {rig2.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage))
 	// Still deleted, with the reason.
 	if !strings.Contains(body, "No snapshot of its inference parameters was saved: the history folder could not be created") || f2.calls() != 1 {
 		// Report it.
@@ -345,7 +345,7 @@ func TestRestorePageSaysWhenNothingWasKept(t *testing.T) {
 	// Make show fail.
 	f.failShow = true
 	// Delete alpha anyway.
-	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
+	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage)
 	// The restore page.
 	body := bodyOf(post(t, rig.h, "/restore", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage))
 	// The honest line, and no claim that a snapshot exists.

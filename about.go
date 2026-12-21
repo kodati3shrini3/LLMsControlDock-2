@@ -3,13 +3,11 @@ package main
 
 import ( // import lists the packages this file uses.
 	// bytes builds the page in memory before it is sent.
-	"bytes"
 	// html/template builds the page and escapes every inserted text.
 	"html/template"
 	// embed stores the page template inside the executable.
 	_ "embed"
 	// log writes the real reason for an error for the person running the program.
-	"log"
 	// net/http provides the request and response types.
 	"net/http"
 	// runtime/debug reads what the Go tool recorded about this build.
@@ -26,7 +24,7 @@ import ( // import lists the packages this file uses.
 var aboutTemplateText string
 
 // appVersion is the version of LLMsControlDock; it is raised by hand when a release is made.
-const appVersion = "0.34.2"
+const appVersion = "1.0.0"
 
 // appDeveloper is the name of the developer, shown on the About page.
 const appDeveloper = "Shrinivas Kodati"
@@ -97,7 +95,7 @@ var companyServices = []companyService{
 //go:embed web/termgate-logo.png
 var companyLogo []byte
 
-// appLogo is the program's own wide logo (804 by 96 pixels, shown at 268 by 32 so it stays sharp), stored inside the executable so nothing is downloaded from another site.
+// appLogo is the program's own wide logo (1210 by 120 pixels, shown at 322 by 32 so it stays sharp), stored inside the executable so nothing is downloaded from another site.
 //
 //go:embed web/logo.png
 var appLogo []byte
@@ -272,20 +270,7 @@ func aboutHandler(token string) http.HandlerFunc {
 		} // end of the estimate check
 		// Turn the texts built here into the chosen language (nothing happens in English).
 		data.localize()
-		// Build the page in memory first, so a template error produces a clean 500 and not a half page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("about page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page; the strict policy without scripts stays in place.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "about page", data, pageOptions{})
 	} // end of the handler
 } // end of aboutHandler

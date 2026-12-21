@@ -21,7 +21,7 @@ func TestKeyTwistie(t *testing.T) {
 	// The page with the key opened.
 	_, _, open := get(t, rig.h, http.MethodGet, "/?key=open")
 	// Closed: the link to open it, the hint, no key box, and the automatic update is on.
-	for _, want := range []string{`href="/?key=open#key"`, "Key to the symbols", "(click to show)", `http-equiv="refresh"`, "Watching: the page updates itself"} {
+	for _, want := range []string{`href="/?key=open#key"`, "Key to the symbols", "(click to show)", `http-equiv="refresh"`, "The page updates itself"} {
 		// Look for it.
 		if !strings.Contains(closed, want) {
 			// Report the gap.
@@ -42,7 +42,7 @@ func TestKeyTwistie(t *testing.T) {
 		} // end of the check
 	} // end of the open loop
 	// Open: no refresh tag at all, and no claim that the page updates itself.
-	if strings.Contains(open, `http-equiv="refresh"`) || strings.Contains(open, "Watching: the page updates itself") {
+	if strings.Contains(open, `http-equiv="refresh"`) || strings.Contains(open, "The page updates itself") {
 		// Report the problem.
 		t.Errorf("the open page still updates itself")
 	} // end of the refresh check

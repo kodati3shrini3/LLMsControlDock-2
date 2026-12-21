@@ -1,0 +1,22 @@
+{{/* The notice of a model that Ollama unloaded early, shared by the main page and the Load pages. The data needs Notice, NoticeID, NoticeDismiss, Token and Lang. The Dismiss button is drawn only when NoticeDismiss is true: a Load page that is still waiting for a decision must not send the person away. */}}
+{{define "earlynotice"}}
+{{if .Notice}}
+<section class="panel earlynotice" role="status" aria-label="{{t .Lang "main.notice_aria"}}">
+{{if .NoticeDismiss}}
+{{/* Dismiss is a small form with the page token; the number says which event was seen. */}}
+<form method="post" action="/earlynotice">
+<input type="hidden" name="token" value="{{.Token}}">
+<input type="hidden" name="id" value="{{.NoticeID}}">
+{{/* What happened, with the time, the bold lead-in of the reason and the reason. */}}
+<p><span class="symbol" aria-hidden="true">{{.Notice.Symbol}}</span> <strong>{{.Notice.Time}}</strong> {{.Notice.Text}} <strong>{{.Notice.Label}}</strong> {{.Notice.Reason}}</p>
+{{/* What the person can do, and the button. */}}
+<p>{{t .Lang "main.events_advice"}} <button type="submit" class="btn-plain">{{t .Lang "main.notice_dismiss"}}</button></p>
+</form>
+{{else}}
+{{/* The same words without the button. */}}
+<p><span class="symbol" aria-hidden="true">{{.Notice.Symbol}}</span> <strong>{{.Notice.Time}}</strong> {{.Notice.Text}} <strong>{{.Notice.Label}}</strong> {{.Notice.Reason}}</p>
+<p>{{t .Lang "main.events_advice"}}</p>
+{{end}}
+</section>
+{{end}}
+{{end}}

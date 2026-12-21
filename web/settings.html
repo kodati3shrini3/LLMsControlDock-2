@@ -60,8 +60,6 @@
 {{end}}
 </tbody>
 </table>
-{{/* The warning about other machines: the page has no password. */}}
-<p class="warn"><strong>⚠</strong> {{t $.Lang "set.others_warn"}}</p>
 {{/* Where the files are kept. */}}
 <p class="muted">{{t $.Lang "set.folders1"}} <code>{{if .Folder}}{{.Folder}}{{else}}{{t $.Lang "set.no_folder_kept"}}{{end}}</code>{{t $.Lang "set.folders2"}} <code>{{if .DataFolder}}{{.DataFolder}}{{else}}{{t $.Lang "set.no_folder"}}{{end}}</code>{{t $.Lang "set.folders3"}} <code>{{if .StateFolder}}{{.StateFolder}}{{else}}{{t $.Lang "set.no_folder"}}{{end}}</code>{{t $.Lang "set.folders4"}}</p>
 {{/* The buttons. */}}

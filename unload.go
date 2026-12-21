@@ -19,7 +19,6 @@ import ( // import lists the standard-library packages this file uses.
 	// io drains reply bodies.
 	"io"
 	// log prints messages to the terminal.
-	"log"
 	// net/http provides requests and status codes.
 	"net/http"
 	// net/url holds the parsed address type.
@@ -90,6 +89,8 @@ func sendJSON(ctx context.Context, method string, base *url.URL, path string, ti
 
 // unloadModel asks Ollama to unload one model now by setting its keep-alive time to 0; it returns which request worked.
 func unloadModel(ctx context.Context, base *url.URL, name string, timeout time.Duration) (string, error) {
+	// Note that this program is the one unloading it, so the event log does not call it an early unload by someone else.
+	ownUnloads.mark(name, time.Now())
 	// Chat and text models are unloaded through /api/generate with no prompt and keep_alive 0 (the documented way).
 	status, err := postJSON(ctx, base, "api/generate", timeout, map[string]any{"model": name, "keep_alive": 0})
 	// No answer at all.
@@ -209,42 +210,10 @@ type unloadPage struct {
 func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once; Must stops the program at start-up if the template is broken, which a test would catch first.
 	page := template.Must(template.New("unload").Funcs(i18nFuncs).Parse(unloadTemplateText + langbarTemplateText))
-	// readForm runs the checks that both handlers share and returns the model name; ok is false when a refusal was already sent.
+	// readForm runs the form checks all model forms share (one copy, in load.go); ok is false when a refusal was already sent.
 	readForm := func(w http.ResponseWriter, r *http.Request) (string, bool) {
-		// Never read more than 2 KB of form data; the real form is tiny.
-		r.Body = http.MaxBytesReader(w, r.Body, 2048)
-		// Only a form on this very page may send this request (requirement S2).
-		if !sameOrigin(r) {
-			// Refuse.
-			http.Error(w, "request did not come from this page", http.StatusForbidden)
-			// Stop here.
-			return "", false
-		} // end of the origin check
-		// Read the form fields.
-		if err := r.ParseForm(); err != nil {
-			// A broken or too large form.
-			http.Error(w, "bad form", http.StatusBadRequest)
-			// Stop here.
-			return "", false
-		} // end of the form check
-		// The token proves the form came from a page this monitor made.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "bad token", http.StatusForbidden)
-			// Stop here.
-			return "", false
-		} // end of the token check
-		// The model name must be present and not absurdly long.
-		name := r.PostFormValue("model")
-		// Check the name.
-		if name == "" || len(name) > maxModelNameLen {
-			// Refuse.
-			http.Error(w, "bad model name", http.StatusBadRequest)
-			// Stop here.
-			return "", false
-		} // end of the name check
-		// All checks passed.
-		return name, true
+		// The shared checks: origin, size, token and model name.
+		return readModelForm(w, r, token)
 	} // end of readForm
 	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
 	show := func(w http.ResponseWriter, r *http.Request, status int, data unloadPage) {
@@ -255,28 +224,8 @@ func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Ha
 		data.Size = sizeFromRequest(r)
 		// Translate what Go built, on a copy, just before the page is drawn.
 		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason for the person running the program.
-			log.Printf("unload page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// A page with a ticking timer may run the monitor's own script, and nothing else.
-		if data.Seconds > 0 {
-			// Replace the strict policy by the one that allows the script file.
-			w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		} // end of the script policy
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(status)
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "unload page", data, pageOptions{Status: status, Policy: policyIf(data.Seconds > 0, contentSecurityPolicyWithScript)})
 	} // end of show
 	// ask is the first step: it re-checks Ollama and shows the warning with a Yes and a Cancel button; it never unloads anything.
 	ask := func(w http.ResponseWriter, r *http.Request) {
@@ -287,28 +236,25 @@ func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Ha
 			// Stop here.
 			return
 		} // end of the checks
-		// Ask Ollama what is loaded right now, not what the page showed earlier.
-		list, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the read check
-		// Look for the model.
-		m, found := findLoaded(list, name)
-		// It is not loaded (any more): say so, with no unload button (requirement S3).
-		if !found {
-			// Show that page.
+		// The backend asks Ollama what is loaded right now, not what the page showed earlier.
+		res := checkUnloadable(r.Context(), addr.URL, name)
+		// Turn the backend's answer into a page.
+		switch res.Outcome {
+		// Ollama could not be read: show the plain reason.
+		case outcomeReadFailed:
+			// The error page.
+			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: res.Detail})
+		// Not loaded (any more): say so, with no unload button (requirement S3).
+		case outcomeNotLoaded:
+			// That page.
 			show(w, r, http.StatusOK, unloadPage{Kind: "notloaded", Model: name})
-			// Stop here.
-			return
-		} // end of the not-loaded case
-		// Work out the time left before Ollama unloads it by itself.
-		exp, expOK := m.expiresTime()
-		// Show the warning page.
-		show(w, r, http.StatusOK, unloadPage{Kind: "confirm", Model: name, Remaining: remainingText(time.Now(), exp, expOK), Seconds: remainingSeconds(time.Now(), exp, expOK)})
+		// Loaded: show the warning page.
+		default:
+			// Work out the time left before Ollama unloads it by itself.
+			exp, expOK := res.Model.expiresTime()
+			// Show the warning page.
+			show(w, r, http.StatusOK, unloadPage{Kind: "confirm", Model: name, Remaining: remainingText(time.Now(), exp, expOK), Seconds: remainingSeconds(time.Now(), exp, expOK)})
+		} // end of the outcome choice
 	} // end of ask
 	// confirm is the second step: it checks again, unloads, and then checks that the model is really gone.
 	confirm := func(w http.ResponseWriter, r *http.Request) {
@@ -319,47 +265,34 @@ func unloadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Ha
 			// Stop here.
 			return
 		} // end of the checks
-		// Look again: the model may have been unloaded since the warning page was shown.
-		list, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: err.Error()})
+		// Look again through the backend: the model may have been unloaded since the warning page was shown; only a model that is loaded now may be unloaded (requirement S3).
+		if res := checkUnloadable(r.Context(), addr.URL, name); res.Outcome != outcomeOK {
+			// Turn the backend's answer into a page.
+			if res.Outcome == outcomeReadFailed {
+				// Show the plain reason.
+				show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: res.Detail})
+			} else { // the not-loaded case
+				// Say so.
+				show(w, r, http.StatusOK, unloadPage{Kind: "notloaded", Model: name})
+			} // end of the choice
 			// Stop here.
 			return
-		} // end of the read check
-		// Only a model that is loaded now may be unloaded (requirement S3).
-		if _, found := findLoaded(list, name); !found {
-			// Show that page.
-			show(w, r, http.StatusOK, unloadPage{Kind: "notloaded", Model: name})
-			// Stop here.
-			return
-		} // end of the not-loaded case
-		// Ask Ollama to unload it.
-		if _, err := unloadModel(r.Context(), addr.URL, name, unloadTimeout); err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the unload check
-		// Do not trust the 200 alone: ask until the model has left the loaded list.
-		gone, err := waitUntilGone(r.Context(), addr.URL, name, defaultCheckTimeout)
-		// The list could not be read afterwards.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the verify check
-		// The model is still loaded: say so honestly.
-		if !gone {
-			// Show that page.
+		} // end of the check
+		// The backend unloads the model and checks that it has left the loaded list.
+		switch res := runUnload(r.Context(), addr.URL, name); res.Outcome {
+		// Ollama could not be read, or refused: show the plain reason.
+		case outcomeReadFailed:
+			// The error page.
+			show(w, r, http.StatusBadGateway, unloadPage{Kind: "error", Model: name, Detail: res.Detail})
+		// Still loaded: say so honestly.
+		case outcomeStillLoaded:
+			// That page.
 			show(w, r, http.StatusOK, unloadPage{Kind: "stillloaded", Model: name})
-			// Stop here.
-			return
-		} // end of the still-loaded case
-		// The model is gone.
-		show(w, r, http.StatusOK, unloadPage{Kind: "done", Model: name})
+		// Gone.
+		default:
+			// The model is gone.
+			show(w, r, http.StatusOK, unloadPage{Kind: "done", Model: name})
+		} // end of the outcome choice
 	} // end of confirm
 	// Hand both back.
 	return ask, confirm

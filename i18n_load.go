@@ -31,6 +31,8 @@ func (d *loadPage) localize() {
 	d.Remaining, d.Detail = localizeFindSentence(d.Lang, d.Remaining), localizeFindSentence(d.Lang, d.Detail)
 	// The choices and the help bubble.
 	d.KeepOptions, d.KeepTip = localizeKeepChoices(d.Lang, d.KeepOptions), localizeTip(d.Lang, d.KeepTip)
+	// The notice of an early unload, when the page has one.
+	d.Notice = localizeNotice(d.Lang, d.Notice)
 } // end of localize
 
 // localize turns the texts the Unload page builds in Go into the chosen language, just before the page is drawn.

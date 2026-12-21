@@ -46,3 +46,7 @@ smokeAndLoadTest/results/
 
 # Local helper scripts and patch files, never published
 scripts/
+
+# Private notes about the security tools and their results: project document only, they must never reach GitHub
+Go-*-and-security-tools*.md
+*-security-tools*.md

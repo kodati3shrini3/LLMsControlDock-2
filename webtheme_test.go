@@ -84,12 +84,12 @@ func TestThemeToggleOnPage(t *testing.T) {
 	} // end of the form check
 	// The switch is two buttons: one to dark and one to light; the stylesheet shows one of them.
 	for _, want := range []string{
-		// The button that goes to dark, with its name for screen readers.
-		`name="theme" value="dark" class="switch to-dark" aria-label="Switch to dark theme"`,
-		// The button that goes to light.
-		`name="theme" value="light" class="switch to-light" aria-label="Switch to light theme"`,
-		// The symbols sit in the knobs and are hidden from screen readers.
-		`<span class="knob" aria-hidden="true">☀</span>`, `<span class="knob" aria-hidden="true">☾</span>`,
+		// The sun half goes to light, with its name for screen readers.
+		`id="themeLight" name="theme" value="light" class="segbtn tlight" aria-label="Switch to light theme"`,
+		// The moon half goes to dark.
+		`id="themeDark" name="theme" value="dark" class="segbtn tdark" aria-label="Switch to dark theme"`,
+		// The pictures are line drawings hidden from screen readers.
+		`class="ico segico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"`,
 	} { // end of the list
 		// Look for it.
 		if !strings.Contains(body, want) {
@@ -97,14 +97,14 @@ func TestThemeToggleOnPage(t *testing.T) {
 			t.Errorf("page does not contain %q", want)
 		} // end of the check
 	} // end of the loop
-	// Without a saved theme there is no Auto button and no fixed theme on the html tag.
-	if strings.Contains(body, "autobtn") || strings.Contains(body, "data-theme") {
+	// Without a saved theme the page is light, and there is no Auto button any more.
+	if strings.Contains(body, "autobtn") || !strings.Contains(body, `data-theme="light"`) {
 		// Report the problem.
-		t.Errorf("Auto button or data-theme shown without a saved choice")
+		t.Errorf("without a saved choice the page must be light and have no Auto button")
 	} // end of the default check
 } // end of TestThemeToggleOnPage
 
-// TestThemeCookieIsUsed checks the page follows the saved theme, shows Auto only then, and ignores unknown values.
+// TestThemeCookieIsUsed checks the page follows the saved theme and falls back to light for unknown values.
 func TestThemeCookieIsUsed(t *testing.T) {
 	// Build the rig.
 	rig := newThemeRig(t)
@@ -112,19 +112,17 @@ func TestThemeCookieIsUsed(t *testing.T) {
 	for _, tc := range []struct {
 		// value is the cookie value.
 		value string
-		// attr is the expected html attribute, or empty for none.
+		// attr is the expected html attribute.
 		attr string
-		// auto is true when the Auto button must be shown (a theme is saved).
-		auto bool
 	}{ // the cases follow
 		// A saved dark choice.
-		{"dark", `data-theme="dark"`, true},
+		{"dark", `data-theme="dark"`},
 		// A saved light choice.
-		{"light", `data-theme="light"`, true},
-		// A changed cookie must be ignored and must never reach the page.
-		{"<script>alert(1)</script>", "", false},
+		{"light", `data-theme="light"`},
+		// A changed cookie must be ignored, must never reach the page, and gives the light default.
+		{"<script>alert(1)</script>", `data-theme="light"`},
 		// An unknown word is ignored too.
-		{"purple", "", false},
+		{"purple", `data-theme="light"`},
 	} { // end of the table
 		// Build the request with the cookie.
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -139,19 +137,14 @@ func TestThemeCookieIsUsed(t *testing.T) {
 		// Convert to text.
 		body := string(b)
 		// The attribute must match.
-		if tc.attr != "" && !strings.Contains(body, tc.attr) {
+		if !strings.Contains(body, tc.attr) {
 			// Report the problem.
 			t.Errorf("cookie %q: page lacks %s", tc.value, tc.attr)
 		} // end of the attribute check
-		// An empty expectation means no data-theme at all.
-		if tc.attr == "" && strings.Contains(body, "data-theme") {
+		// The Auto button is gone for good.
+		if strings.Contains(body, "autobtn") {
 			// Report the problem.
-			t.Errorf("cookie %q: data-theme should be absent", tc.value)
-		} // end of the absence check
-		// The Auto button is shown exactly when a theme is saved.
-		if strings.Contains(body, `class="autobtn"`) != tc.auto {
-			// Report the problem.
-			t.Errorf("cookie %q: Auto button shown = %v, want %v", tc.value, !tc.auto, tc.auto)
+			t.Errorf("cookie %q: the Auto button is back", tc.value)
 		} // end of the Auto check
 		// No script may ever appear.
 		if strings.Contains(body, "<script>") {
@@ -309,14 +302,14 @@ func TestStylesheetHasThemeRules(t *testing.T) {
 		"chosen dark": `:root[data-theme="dark"]`,
 		// The automatic dark theme steps aside when a theme was chosen.
 		"automatic dark steps aside": `:root:not([data-theme="light"]):not([data-theme="dark"])`,
-		// The switch is drawn as a small rounded track.
-		"switch track": ".switch {",
-		// The knob is a round disc.
-		"switch knob": ".knob {",
-		// Under the dark theme the switch to light is shown.
-		"switch to light when dark": `:root[data-theme="dark"] .switch.to-light`,
+		// The switch is drawn as a framed two-part box.
+		"switch frame": ".seg {",
+		// A chosen light theme fills the sun.
+		"sun filled in light": `:root[data-theme="light"] .seg .tlight`,
+		// A chosen dark theme fills the moon.
+		"moon filled in dark": `:root[data-theme="dark"] .seg .tdark`,
 		// The switch also follows the computer's dark setting when no theme was chosen.
-		"switch follows the computer": `:root:not([data-theme]) .switch.to-light`,
+		"switch follows the computer": `:root:not([data-theme]) .seg .tdark`,
 	} { // end of the map
 		// Look for it.
 		if !strings.Contains(css, want) {

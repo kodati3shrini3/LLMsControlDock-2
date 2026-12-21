@@ -15,6 +15,8 @@
 <body>{{/* start of the visible page. */}}
 {{/* The page content. */}}
 <main>
+{{/* A model that Ollama unloaded early, when there is one the person has not dismissed. */}}
+{{template "earlynotice" .}}
 {{/* A panel that holds the message. */}}
 <section class="panel">
 {{/* The back arrow in the top right corner of this box: a round link to the monitor; its words are in its tooltip and in its accessible name. It only follows a link and changes nothing. */}}

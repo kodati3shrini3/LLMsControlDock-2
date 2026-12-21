@@ -12,22 +12,22 @@ const themeCookieName = "occ_theme"
 // themeCookieMaxAge keeps the choice for one year, in seconds.
 const themeCookieMaxAge = 365 * 24 * 60 * 60
 
-// themeFromRequest reads the saved theme from the cookie: "light", "dark", or "" for follow the system (also used for a missing or unknown value).
+// themeFromRequest reads the saved theme from the cookie: "light" or "dark"; a missing or unknown value gives "light", the default of the program.
 func themeFromRequest(r *http.Request) string {
 	// Read the cookie; an error means it is not there.
 	c, err := r.Cookie(themeCookieName)
-	// No cookie: follow the system.
+	// No cookie: the default theme is light.
 	if err != nil {
-		// The empty text means follow the system.
-		return ""
+		// Light.
+		return "light"
 	} // end of the cookie check
 	// Only the two known words are accepted, so a changed cookie can never put other text into the page.
 	if c.Value == "light" || c.Value == "dark" {
 		// A valid choice.
 		return c.Value
 	} // end of the value check
-	// Anything else is ignored.
-	return ""
+	// Anything else is ignored and the default is used.
+	return "light"
 } // end of themeFromRequest
 
 // themeHandler handles the POST that the theme switch sends: it checks where the request came from, checks the page token, saves the choice in a cookie and goes back to the page.
@@ -63,7 +63,7 @@ func themeHandler(token string) http.HandlerFunc {
 		case "light", "dark":
 			// Save it for one year; HttpOnly keeps it from page scripts, SameSite=Strict keeps it from other sites.
 			http.SetCookie(w, &http.Cookie{Name: themeCookieName, Value: choice, Path: "/", MaxAge: themeCookieMaxAge, HttpOnly: true, SameSite: http.SameSiteStrictMode})
-		// Follow the system: delete the cookie (a negative MaxAge means delete).
+		// Back to the default (light): delete the cookie (a negative MaxAge means delete).
 		case "system":
 			// Send an empty cookie that expires at once.
 			http.SetCookie(w, &http.Cookie{Name: themeCookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})

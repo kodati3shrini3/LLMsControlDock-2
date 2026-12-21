@@ -1,8 +1,8 @@
-<h1 align="center"><img src="docs/logo-readme.png" alt="LLMsControlDock" width="418"></h1>
+<h1 align="center"><img src="docs/logo-readme.png" alt="LLMsControlDock" width="500"></h1>
 
 A small program that watches an [Ollama](https://ollama.com) server and lets you control it from one web page: see which models are loaded, load and unload them, change their settings, test their speed and compare them. It runs on your own computer and needs nothing but Ollama and a web browser.
 
-> **Status: pre-release, version 0.34.2.** Early software, tested on two systems only. See "What is tested" below.
+> **Status: version 1.0.0.** Tested by hand on Ubuntu (Linux arm64) and on Windows 11 (x64) only; see "What is tested" below.
 
 ## What it does
 
@@ -15,20 +15,31 @@ A small program that watches an [Ollama](https://ollama.com) server and lets you
 - Has a Help page with 13 topics, each drawn as a swimlane diagram of who does what (You, LLMsControlDock, Ollama, ollama.com).
 - Deletes a model and helps you restore it later (it shows the commands; you run them yourself).
 - Checks your computer on the first start (processor, memory, graphics cards) and says plainly if it is not enough for running models.
+- The web pages come in English, German and French (choose with the flags at the top right; English is the default). The text size has two choices, M and L, and there is a light and a dark theme. The PDF and CSV reports and the command-line messages stay in English.
 
 ## Privacy and safety
 
-- The page listens on this computer only (`127.0.0.1:8765`) unless you change that in Settings.
+- The page listens on this computer only (`127.0.0.1:8765`), and there is no setting that changes that (see "Local only by design" below).
 - Only the program's own page can use the Stop and Unload buttons.
 - No prompt or response text is stored.
 - The only internet requests are read-only: a look-up of a model name in the public Ollama library before a delete; the public model list, the version list and the page of each listed model (to read which Ollama version it needs), read when you press Find LLM (your choices are not sent; the list is also kept in the program's data folder, so Find LLM can show it, dated, when the website cannot be reached); and the optional `-check-links` command.
+
+## Local only by design
+
+The page has no password, and its buttons can unload and delete models and stop the program. So the program can only be opened from the computer it runs on:
+
+- It listens on `127.0.0.1`, `localhost` or `::1` only. `-listen` accepts those addresses with any port; any other address (for example `0.0.0.0`) is refused when the program starts, with a message.
+- There is no setting to let other machines open the page. Versions before this change had one on the Settings page ("Let other machines open this page"); it is removed. A saved value from an older version is ignored and is dropped the next time the settings are saved.
+- The page also refuses requests whose `Host` header is not one of this computer's own names, which keeps a web page elsewhere from steering your browser into it (DNS rebinding).
+
+To use it from another machine, forward a port over SSH, so the traffic is encrypted and your SSH login is the password. On the other machine, run `ssh -L 8765:127.0.0.1:8765 <user>@<the-computer-that-runs-it>` and open `http://127.0.0.1:8765` in a browser there.
 
 ## What is tested
 
 | System | Tested with | Status |
 |---|---|---|
 | Linux arm64 (ARM) | Ollama 0.34.4 | Tested |
-| Windows 11 x64 | Ollama 0.21.2 | Tested on three computers; `-install` not yet tested on Windows |
+| Windows 11 x64 | Ollama 0.21.2 | Tested by hand on three computers with version 0.33.0; the changes since then, and `-install`, have not been tried by hand on Windows |
 | Linux x64, Windows arm64, macOS arm64 and x64 | none | Start-up check passed on GitHub's test machines; **not used by hand** |
 
 ## Start it
@@ -67,7 +78,7 @@ If the installed copy is still running, Windows refuses to replace it; the insta
 
 | Option | Effect |
 |---|---|
-| `-listen host:port` | Where the page listens (default `127.0.0.1:8765`) |
+| `-listen host:port` | Which port the page listens on, on this computer only (default `127.0.0.1:8765`); an address that is not `127.0.0.1`, `localhost` or `::1` is refused at start |
 | `-ollama-url URL` | Which Ollama to watch (default `http://127.0.0.1:11434`) |
 | `-launch` | Open the page, starting the program in the background first if needed |
 | `-check` | One check, one line; exit code 0 = online, 1 = offline |

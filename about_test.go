@@ -142,13 +142,13 @@ func TestAboutPageFollowsThemeAndSize(t *testing.T) {
 	// The theme.
 	req.AddCookie(&http.Cookie{Name: themeCookieName, Value: "dark"})
 	// The size.
-	req.AddCookie(&http.Cookie{Name: sizeCookieName, Value: "medium"})
+	req.AddCookie(&http.Cookie{Name: sizeCookieName, Value: "large"})
 	// Serve.
 	rec := httptest.NewRecorder()
 	// Run it.
 	rig.h.ServeHTTP(rec, req)
 	// Both must be on the html tag.
-	if body := rec.Body.String(); !strings.Contains(body, `data-theme="dark"`) || !strings.Contains(body, `data-size="medium"`) {
+	if body := rec.Body.String(); !strings.Contains(body, `data-theme="dark"`) || !strings.Contains(body, `data-size="large"`) {
 		// Report the problem.
 		t.Errorf("theme or size missing on the About page")
 	} // end of the check

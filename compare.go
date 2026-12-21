@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds the page in memory before it is sent.
-	"bytes"
 	// embed lets the page template be stored inside the executable.
 	_ "embed"
 	// fmt formats the figures.
@@ -11,7 +10,6 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template builds the page and escapes every value.
 	"html/template"
 	// log records a real failure for the person running the program.
-	"log"
 	// net/http serves the page.
 	"net/http"
 	// path/filepath names the folder of the saved results.
@@ -506,20 +504,7 @@ func compareHandler(addr ollamaAddress, token string, store *perfStore) http.Han
 		data.localize()
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
-		// Build the page in memory first, so a template error gives a clean 500 and not a half page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("compare page error: %v", err)
-			// Send a plain 500.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "compare page", data, pageOptions{})
 	} // end of the handler
 } // end of compareHandler

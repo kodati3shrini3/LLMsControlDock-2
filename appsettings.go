@@ -46,7 +46,7 @@ const maxSettingsFile = 64 * 1024
 // maxCheckHistoryFile is the largest check-history file the monitor will read (2 MiB; 6000 checks need about 400 KiB).
 const maxCheckHistoryFile = 2 * 1024 * 1024
 
-// appSettings holds the values the person can change on the Settings page; a zero or empty value means "not set, use the default".
+// appSettings holds the values the person can change on the Settings page; a zero or empty value means "not set, use the default". An old settings file may still hold an "allow_others" value from versions that had a network mode; the decoder ignores unknown names, so it is dropped the next time the settings are saved.
 type appSettings struct {
 	// OllamaURL is the address of the Ollama server (used at the next start).
 	OllamaURL string `json:"ollama_url,omitempty"`
@@ -56,8 +56,6 @@ type appSettings struct {
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
 	// HistoryMinutes is how much history the charts show and keep.
 	HistoryMinutes int `json:"history_minutes,omitempty"`
-	// AllowOthers lets other machines on the network open this page (used at the next start).
-	AllowOthers bool `json:"allow_others,omitempty"`
 	// SaveHistory keeps the check history in a file, so it survives a restart.
 	SaveHistory bool `json:"save_history,omitempty"`
 } // end of appSettings

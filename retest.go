@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds a page in memory first.
-	"bytes"
 	// context carries the cancel signal of the background job.
 	"context"
 	// embed stores the page template inside the executable (the blank name means only the side effect is needed).
@@ -13,9 +12,10 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template fills the page and escapes every value.
 	"html/template"
 	// log reports a template problem to the person running the program.
-	"log"
 	// net/http provides requests and status codes.
 	"net/http"
+	// net/url holds the values of a submitted form.
+	"net/url"
 	// strings tidies the form values.
 	"strings"
 	// sync protects the job that the background work and the pages share.
@@ -107,6 +107,8 @@ type retestPage struct {
 	Finished string
 	// Counts is the sentence that sums up the progress.
 	Counts string
+	// CountParts are the short parts of that sentence, so each can be translated on its own.
+	CountParts []string
 	// Detail is the plain reason of an error.
 	Detail string
 	// Models are the names that the confirmation form passes on.
@@ -208,8 +210,8 @@ func retestRows(names []string, installed []installedModel, loaded []loadedModel
 	return rows, will
 } // end of retestRows
 
-// counts sums up the progress in one sentence; the caller holds the lock.
-func (j *retestJob) counts() string {
+// countParts sums up the progress in short parts, one for each number above 0; the caller holds the lock. The part about the Stop button appears only when that button was pressed.
+func (j *retestJob) countParts() []string {
 	// The numbers.
 	var done, failed, skipped, stopped, waiting int
 	// Go through the rows.
@@ -238,8 +240,40 @@ func (j *retestJob) counts() string {
 			waiting++
 		} // end of the state switch
 	} // end of the loop
-	// The sentence.
-	return fmt.Sprintf("%d tested, %d failed, %d skipped, %d not started because you stopped, %d still to do.", done, failed, skipped, stopped, waiting)
+	// The parts, in reading order; the long one comes last so the sentence ends with it.
+	var parts []string
+	// Each number above 0 gets a part.
+	for _, c := range []struct {
+		// n is the number.
+		n int
+		// format is the English part.
+		format string
+	}{
+		{done, "%d tested"},
+		{failed, "%d failed"},
+		{skipped, "%d skipped"},
+		{waiting, "%d waiting"},
+		{stopped, "%d not started because \"Stop after this model\" button was pressed"},
+	} {
+		// Only a number above 0 is shown.
+		if c.n > 0 {
+			// Add the part.
+			parts = append(parts, fmt.Sprintf(c.format, c.n))
+		} // end of the number check
+	} // end of the part loop
+	// A job always has a row, but a sentence is never empty.
+	if len(parts) == 0 {
+		// Nothing tested yet.
+		parts = []string{"0 tested"}
+	} // end of the empty check
+	// The parts.
+	return parts
+} // end of countParts
+
+// counts sums up the progress in one sentence: the parts, one after the other, and a full stop; the caller holds the lock.
+func (j *retestJob) counts() string {
+	// Join the parts.
+	return strings.Join(j.countParts(), ", ") + "."
 } // end of counts
 
 // snapshot copies the job into a page under the lock, so the template never races the background work.
@@ -253,7 +287,7 @@ func (j *retestJob) snapshot(p retestPage) retestPage {
 	// A copy of the rows, so later changes cannot reach the template.
 	p.Rows = append([]retestRow(nil), j.Rows...)
 	// The sentence.
-	p.Counts = j.counts()
+	p.Counts, p.CountParts = j.counts(), j.countParts()
 	// When it ended.
 	if !j.Finished.IsZero() {
 		// The time with its zone.
@@ -283,281 +317,322 @@ func (j *retestJob) stopAsked() bool {
 	return j.StopAsked
 } // end of stopAsked
 
+// retestSite holds what the four re-test handlers share: where Ollama is, the page token, the store of results, the page template and the latest job.
+type retestSite struct {
+	// addr is where Ollama listens.
+	addr ollamaAddress
+	// token is the page token that every form must carry.
+	token string
+	// store holds the saved test results.
+	store *perfStore
+	// page is the template of the re-test pages.
+	page *template.Template
+	// mu protects current.
+	mu sync.Mutex
+	// current is the latest job, or nil when none was started since the monitor started.
+	current *retestJob
+} // end of retestSite
+
+// newRetestSite reads the template once; Must stops the program at start-up if it is broken, which a test would catch first.
+func newRetestSite(addr ollamaAddress, token string, store *perfStore) *retestSite {
+	// The template.
+	page := template.Must(template.New("retest").Funcs(i18nFuncs).Parse(retestTemplateText + langbarTemplateText))
+	// The finished site.
+	return &retestSite{addr: addr, token: token, store: store, page: page}
+} // end of newRetestSite
+
+// show builds the page in memory first, so a template error gives a clean 500 and not a half page.
+func (s *retestSite) show(w http.ResponseWriter, r *http.Request, code int, p retestPage) {
+	// Add what every page needs.
+	p.Theme, p.Token, p.Size = themeFromRequest(r), s.token, sizeFromRequest(r)
+	p.Lang = langFromRequest(r)
+	// The shown texts in the chosen language, just before the page is drawn.
+	p.localize()
+	// The sitting limit of the comparison page, so the two pages never disagree.
+	p.SittingHours = cmpSameSittingHours
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "re-test page", p, pageOptions{Status: code})
+} // end of show
+
+// parseRetestForm reads the title and the model names from a checked form; code is 0 when all is well, otherwise the status code and the short reason to send.
+func parseRetestForm(form url.Values) (title string, names []string, code int, msg string) {
+	// The title is only shown back; keep it short.
+	title = strings.TrimSpace(form.Get("title"))
+	// Too long.
+	if len(title) > maxRetestTitle {
+		// Refuse.
+		return "", nil, http.StatusBadRequest, "bad title"
+	} // end of the title check
+	// Remember which names were seen, so each is kept once.
+	seen := map[string]bool{}
+	// Go through the fields.
+	for _, n := range form["model"] {
+		// A bad name.
+		if n == "" || len(n) > maxModelNameLen {
+			// Refuse.
+			return "", nil, http.StatusBadRequest, "bad model name"
+		} // end of the name check
+		// Keep each name once.
+		if !seen[n] {
+			// Remember it.
+			seen[n] = true
+			// Keep it.
+			names = append(names, n)
+		} // end of the duplicate check
+	} // end of the loop
+	// Nothing to test, or far too much.
+	if len(names) == 0 || len(names) > maxRetestModels {
+		// Refuse.
+		return "", nil, http.StatusBadRequest, "bad number of models"
+	} // end of the count check
+	// All good.
+	return title, names, 0, ""
+} // end of parseRetestForm
+
+// readNames runs the shared form checks and returns the title and the model names; ok is false after a refusal was sent.
+func (s *retestSite) readNames(w http.ResponseWriter, r *http.Request) (string, []string, bool) {
+	// The checks every model form shares (same page, token); the single model field is not used here.
+	r.Body = http.MaxBytesReader(w, r.Body, retestFormLimit)
+	// Only the monitor's own page may ask.
+	if !sameOrigin(r) {
+		// Refuse.
+		http.Error(w, "request did not come from this page", http.StatusForbidden)
+		// Stop here.
+		return "", nil, false
+	} // end of the origin check
+	// Read the form.
+	if err := r.ParseForm(); err != nil {
+		// Refuse.
+		http.Error(w, "bad form", http.StatusBadRequest)
+		// Stop here.
+		return "", nil, false
+	} // end of the form check
+	// The token proves the form came from a page this monitor made.
+	if !tokenValid(s.token, r.PostFormValue("token")) {
+		// Refuse.
+		http.Error(w, "bad token", http.StatusForbidden)
+		// Stop here.
+		return "", nil, false
+	} // end of the token check
+	// The title and the names.
+	title, names, code, msg := parseRetestForm(r.PostForm)
+	// A refusal.
+	if code != 0 {
+		// Send it.
+		http.Error(w, msg, code)
+		// Stop here.
+		return "", nil, false
+	} // end of the refusal check
+	// All good.
+	return title, names, true
+} // end of readNames
+
+// plan reads what Ollama has now and works out the rows; ok is false after an error page was shown.
+func (s *retestSite) plan(w http.ResponseWriter, r *http.Request, title string, names []string) ([]retestRow, int, bool) {
+	// What is installed now.
+	installed, err := fetchInstalled(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// Ollama could not be read.
+	if err != nil {
+		// Show the plain reason.
+		s.show(w, r, http.StatusBadGateway, retestPage{Kind: "error", Title: title, Detail: err.Error()})
+		// Stop here.
+		return nil, 0, false
+	} // end of the installed check
+	// What is loaded now.
+	loaded, err := fetchLoaded(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// Ollama could not be read.
+	if err != nil {
+		// Show the plain reason.
+		s.show(w, r, http.StatusBadGateway, retestPage{Kind: "error", Title: title, Detail: err.Error()})
+		// Stop here.
+		return nil, 0, false
+	} // end of the loaded check
+	// The rows.
+	rows, will := retestRows(names, installed, loaded, s.store)
+	// Hand them back.
+	return rows, will, true
+} // end of plan
+
+// testedNames lists the names of the models that will be tested, in order.
+func testedNames(rows []retestRow) []string {
+	// The names that will be tested.
+	var pass []string
+	// Pick them.
+	for _, row := range rows {
+		// One that will be tested.
+		if row.Will == "Yes" {
+			// Pass it on.
+			pass = append(pass, row.Name)
+		} // end of the pick check
+	} // end of the loop
+	// All of them.
+	return pass
+} // end of testedNames
+
+// ask is the first step: it shows what would be tested and changes nothing.
+func (s *retestSite) ask(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	title, names, ok := s.readNames(w, r)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// What would happen.
+	rows, will, ok := s.plan(w, r, title, names)
+	// An error page was already shown.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the plan check
+	// Nothing can be tested.
+	if will == 0 {
+		// Say so, with the reasons.
+		s.show(w, r, http.StatusOK, retestPage{Kind: "nothing", Title: title, Rows: rows})
+		// Stop here.
+		return
+	} // end of the empty check
+	// Show the question; only the names that will be tested are passed on.
+	s.show(w, r, http.StatusOK, retestPage{Kind: "ask", Title: title, Rows: rows, WillCount: will, Models: testedNames(rows)})
+} // end of ask
+
+// newRetestJob makes a running job: every model that will be tested waits, and every other one is skipped with its reason.
+func newRetestJob(title string, rows []retestRow) *retestJob {
+	// The job.
+	job := &retestJob{Title: title, Rows: rows, Running: true}
+	// Set the starting states.
+	for i := range job.Rows {
+		// A model that will be tested waits; the others were left out already.
+		if job.Rows[i].Will == "Yes" {
+			// Waiting.
+			job.Rows[i].State = "waiting"
+		} else {
+			// Skipped, with the reason.
+			job.Rows[i].State, job.Rows[i].Note = "skipped", strings.TrimPrefix(job.Rows[i].Will, "No: ")
+		} // end of the state choice
+	} // end of the loop
+	// The job.
+	return job
+} // end of newRetestJob
+
+// busyLocked says whether the latest job is still running; the caller holds s.mu.
+func (s *retestSite) busyLocked() bool {
+	// No job yet.
+	if s.current == nil {
+		// Not busy.
+		return false
+	} // end of the none check
+	// Look at it.
+	s.current.mu.Lock()
+	// Release it at the end.
+	defer s.current.mu.Unlock()
+	// Is it running?
+	return s.current.Running
+} // end of busyLocked
+
+// latest returns the latest job, or nil.
+func (s *retestSite) latest() *retestJob {
+	// One at a time.
+	s.mu.Lock()
+	// Release at the end.
+	defer s.mu.Unlock()
+	// The job.
+	return s.current
+} // end of latest
+
+// start is the second step: it starts the background work and sends the browser to the progress page.
+func (s *retestSite) start(w http.ResponseWriter, r *http.Request) {
+	// The form checks.
+	title, names, ok := s.readNames(w, r)
+	// A refusal was already sent.
+	if !ok {
+		// Stop here.
+		return
+	} // end of the checks
+	// One job at a time.
+	s.mu.Lock()
+	// A job that is still running keeps going; the person is shown it instead of a second one.
+	if s.busyLocked() {
+		// Release the pointer.
+		s.mu.Unlock()
+		// Show the running job.
+		http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
+		// Stop here.
+		return
+	} // end of the busy check
+	// What would happen now.
+	rows, will, ok := s.plan(w, r, title, names)
+	// An error page was already shown.
+	if !ok {
+		// Release the pointer.
+		s.mu.Unlock()
+		// Stop here.
+		return
+	} // end of the plan check
+	// Nothing can be tested.
+	if will == 0 {
+		// Release the pointer.
+		s.mu.Unlock()
+		// Say so, with the reasons.
+		s.show(w, r, http.StatusOK, retestPage{Kind: "nothing", Title: title, Rows: rows})
+		// Stop here.
+		return
+	} // end of the empty check
+	// The job: every model starts waiting or skipped.
+	job := newRetestJob(title, rows)
+	// It is the current job.
+	s.current = job
+	// Release the pointer.
+	s.mu.Unlock()
+	// The background work, which does not depend on this request.
+	go runRetest(s.addr, s.store, job)
+	// Show the progress page.
+	http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
+} // end of start
+
+// status shows the progress; it only reads.
+func (s *retestSite) status(w http.ResponseWriter, r *http.Request) {
+	// The job.
+	job := s.latest()
+	// No job since the monitor started.
+	if job == nil {
+		// Say so.
+		s.show(w, r, http.StatusOK, retestPage{Kind: "none"})
+		// Stop here.
+		return
+	} // end of the none check
+	// Show it.
+	s.show(w, r, http.StatusOK, job.snapshot(retestPage{Kind: "status"}))
+} // end of status
+
+// stop asks the job to stop after the model that is being tested.
+func (s *retestSite) stop(w http.ResponseWriter, r *http.Request) {
+	// The same checks as every form (the model fields are not used).
+	if !readStopForm(w, r, s.token) {
+		// A refusal was already sent.
+		return
+	} // end of the checks
+	// The job.
+	job := s.latest()
+	// A job that runs.
+	if job != nil {
+		// One at a time.
+		job.mu.Lock()
+		// Remember the request.
+		job.StopAsked = job.Running
+		// Release it.
+		job.mu.Unlock()
+	} // end of the job check
+	// Back to the progress page.
+	http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
+} // end of stop
+
 // retestHandlers builds the four handlers of the group re-test: the confirmation page (changes nothing), the start, the progress page, and the request to stop after the current model.
 func retestHandlers(addr ollamaAddress, token string, store *perfStore) (ask, start, status, stop http.HandlerFunc) {
-	// Read the template once; Must stops the program at start-up if it is broken, which a test would catch first.
-	page := template.Must(template.New("retest").Funcs(i18nFuncs).Parse(retestTemplateText + langbarTemplateText))
-	// The latest job, or nil when none was started since the monitor started.
-	var current *retestJob
-	// Protects the pointer above.
-	var currentMu sync.Mutex
-	// show builds the page in memory first, so a template error gives a clean 500 and not a half page.
-	show := func(w http.ResponseWriter, r *http.Request, code int, p retestPage) {
-		// Add what every page needs.
-		p.Theme, p.Token, p.Size = themeFromRequest(r), token, sizeFromRequest(r)
-		p.Lang = langFromRequest(r)
-		// The shown texts in the chosen language, just before the page is drawn.
-		p.localize()
-		// The sitting limit of the comparison page, so the two pages never disagree.
-		p.SittingHours = cmpSameSittingHours
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, p); err != nil {
-			// Log the real reason for the person running the program.
-			log.Printf("re-test page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(code)
-		// Send the finished page.
-		w.Write(buf.Bytes())
-	} // end of show
-	// readNames runs the shared form checks and returns the title and the model names; ok is false after a refusal was sent.
-	readNames := func(w http.ResponseWriter, r *http.Request) (string, []string, bool) {
-		// The checks every model form shares (same page, token); the single model field is not used here.
-		r.Body = http.MaxBytesReader(w, r.Body, retestFormLimit)
-		// Only the monitor's own page may ask.
-		if !sameOrigin(r) {
-			// Refuse.
-			http.Error(w, "request did not come from this page", http.StatusForbidden)
-			// Stop here.
-			return "", nil, false
-		} // end of the origin check
-		// Read the form.
-		if err := r.ParseForm(); err != nil {
-			// Refuse.
-			http.Error(w, "bad form", http.StatusBadRequest)
-			// Stop here.
-			return "", nil, false
-		} // end of the form check
-		// The token proves the form came from a page this monitor made.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "bad token", http.StatusForbidden)
-			// Stop here.
-			return "", nil, false
-		} // end of the token check
-		// The title is only shown back; keep it short.
-		title := strings.TrimSpace(r.PostFormValue("title"))
-		// Too long.
-		if len(title) > maxRetestTitle {
-			// Refuse.
-			http.Error(w, "bad title", http.StatusBadRequest)
-			// Stop here.
-			return "", nil, false
-		} // end of the title check
-		// The names, each only once.
-		var names []string
-		// Remember which were seen.
-		seen := map[string]bool{}
-		// Go through the fields.
-		for _, n := range r.PostForm["model"] {
-			// A bad name.
-			if n == "" || len(n) > maxModelNameLen {
-				// Refuse.
-				http.Error(w, "bad model name", http.StatusBadRequest)
-				// Stop here.
-				return "", nil, false
-			} // end of the name check
-			// Keep each name once.
-			if !seen[n] {
-				// Remember it.
-				seen[n] = true
-				// Keep it.
-				names = append(names, n)
-			} // end of the duplicate check
-		} // end of the loop
-		// Nothing to test, or far too much.
-		if len(names) == 0 || len(names) > maxRetestModels {
-			// Refuse.
-			http.Error(w, "bad number of models", http.StatusBadRequest)
-			// Stop here.
-			return "", nil, false
-		} // end of the count check
-		// All good.
-		return title, names, true
-	} // end of readNames
-	// plan reads what Ollama has now and works out the rows; ok is false after an error page was shown.
-	plan := func(w http.ResponseWriter, r *http.Request, title string, names []string) ([]retestRow, int, bool) {
-		// What is installed now.
-		installed, err := fetchInstalled(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, retestPage{Kind: "error", Title: title, Detail: err.Error()})
-			// Stop here.
-			return nil, 0, false
-		} // end of the installed check
-		// What is loaded now.
-		loaded, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, retestPage{Kind: "error", Title: title, Detail: err.Error()})
-			// Stop here.
-			return nil, 0, false
-		} // end of the loaded check
-		// The rows.
-		rows, will := retestRows(names, installed, loaded, store)
-		// Hand them back.
-		return rows, will, true
-	} // end of plan
-	// ask is the first step: it shows what would be tested and changes nothing.
-	ask = func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		title, names, ok := readNames(w, r)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// What would happen.
-		rows, will, ok := plan(w, r, title, names)
-		// An error page was already shown.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the plan check
-		// Nothing can be tested.
-		if will == 0 {
-			// Say so, with the reasons.
-			show(w, r, http.StatusOK, retestPage{Kind: "nothing", Title: title, Rows: rows})
-			// Stop here.
-			return
-		} // end of the empty check
-		// Only the names that will be tested are passed on.
-		var pass []string
-		// Pick them.
-		for _, row := range rows {
-			// One that will be tested.
-			if row.Will == "Yes" {
-				// Pass it on.
-				pass = append(pass, row.Name)
-			} // end of the pick check
-		} // end of the loop
-		// Show the question.
-		show(w, r, http.StatusOK, retestPage{Kind: "ask", Title: title, Rows: rows, WillCount: will, Models: pass})
-	} // end of ask
-	// start is the second step: it starts the background work and sends the browser to the progress page.
-	start = func(w http.ResponseWriter, r *http.Request) {
-		// The form checks.
-		title, names, ok := readNames(w, r)
-		// A refusal was already sent.
-		if !ok {
-			// Stop here.
-			return
-		} // end of the checks
-		// One job at a time.
-		currentMu.Lock()
-		// A job that is still running keeps going; the person is shown it instead of a second one.
-		if current != nil {
-			// Look at it.
-			current.mu.Lock()
-			// Is it running?
-			busy := current.Running
-			// Release it.
-			current.mu.Unlock()
-			// Running.
-			if busy {
-				// Release the pointer.
-				currentMu.Unlock()
-				// Show the running job.
-				http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
-				// Stop here.
-				return
-			} // end of the busy check
-		} // end of the current check
-		// What would happen now.
-		rows, will, ok := plan(w, r, title, names)
-		// An error page was already shown.
-		if !ok {
-			// Release the pointer.
-			currentMu.Unlock()
-			// Stop here.
-			return
-		} // end of the plan check
-		// Nothing can be tested.
-		if will == 0 {
-			// Release the pointer.
-			currentMu.Unlock()
-			// Say so, with the reasons.
-			show(w, r, http.StatusOK, retestPage{Kind: "nothing", Title: title, Rows: rows})
-			// Stop here.
-			return
-		} // end of the empty check
-		// The job: every model starts waiting or skipped.
-		job := &retestJob{Title: title, Rows: rows, Running: true}
-		// Set the starting states.
-		for i := range job.Rows {
-			// A model that will be tested waits; the others were left out already.
-			if job.Rows[i].Will == "Yes" {
-				// Waiting.
-				job.Rows[i].State = "waiting"
-			} else {
-				// Skipped, with the reason.
-				job.Rows[i].State, job.Rows[i].Note = "skipped", strings.TrimPrefix(job.Rows[i].Will, "No: ")
-			} // end of the state choice
-		} // end of the loop
-		// It is the current job.
-		current = job
-		// Release the pointer.
-		currentMu.Unlock()
-		// The background work, which does not depend on this request.
-		go runRetest(addr, store, job)
-		// Show the progress page.
-		http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
-	} // end of start
-	// status shows the progress; it only reads.
-	status = func(w http.ResponseWriter, r *http.Request) {
-		// The job.
-		currentMu.Lock()
-		// Copy the pointer.
-		job := current
-		// Release the pointer.
-		currentMu.Unlock()
-		// No job since the monitor started.
-		if job == nil {
-			// Say so.
-			show(w, r, http.StatusOK, retestPage{Kind: "none"})
-			// Stop here.
-			return
-		} // end of the none check
-		// Show it.
-		show(w, r, http.StatusOK, job.snapshot(retestPage{Kind: "status"}))
-	} // end of status
-	// stop asks the job to stop after the model that is being tested.
-	stop = func(w http.ResponseWriter, r *http.Request) {
-		// The same checks as every form (the model fields are not used).
-		if !readStopForm(w, r, token) {
-			// A refusal was already sent.
-			return
-		} // end of the checks
-		// The job.
-		currentMu.Lock()
-		// Copy the pointer.
-		job := current
-		// Release the pointer.
-		currentMu.Unlock()
-		// A job that runs.
-		if job != nil {
-			// One at a time.
-			job.mu.Lock()
-			// Remember the request.
-			job.StopAsked = job.Running
-			// Release it.
-			job.mu.Unlock()
-		} // end of the job check
-		// Back to the progress page.
-		http.Redirect(w, r, "/compare/retest/status", http.StatusSeeOther)
-	} // end of stop
-	// Hand the four handlers back.
-	return ask, start, status, stop
+	// What the four share.
+	s := newRetestSite(addr, token, store)
+	// Hand the four back.
+	return s.ask, s.start, s.status, s.stop
 } // end of retestHandlers
 
 // readStopForm runs the checks of the stop request: same page, small form, valid token.

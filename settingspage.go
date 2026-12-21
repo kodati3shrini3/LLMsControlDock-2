@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the packages this file uses.
 	// bytes builds the page in memory before it is sent.
-	"bytes"
 	// embed lets the page template travel inside the program.
 	_ "embed"
 	// fmt writes numbers into the texts.
@@ -11,7 +10,6 @@ import ( // import lists the packages this file uses.
 	// html/template builds the page and escapes every value.
 	"html/template"
 	// log reports a template error in the terminal.
-	"log"
 	// net/http provides requests and responses.
 	"net/http"
 	// path/filepath shows the folder of the files.
@@ -164,8 +162,8 @@ func numberOrZero(text string) (int, bool) {
 type settingsFormValues struct {
 	// Address, Interval, Timeout and History are the typed texts.
 	Address, Interval, Timeout, History string
-	// Others and SaveHistory are "yes" or "no".
-	Others, SaveHistory string
+	// SaveHistory is "yes" or "no".
+	SaveHistory string
 } // end of settingsFormValues
 
 // formFromSettings fills the typed values from saved settings (a default value shows as empty or as the default number).
@@ -180,8 +178,8 @@ func formFromSettings(cfg appSettings) settingsFormValues {
 		Timeout: strconv.Itoa(int(cfg.timeout(defaultCheckTimeout).Seconds())),
 		// The history in use.
 		History: strconv.Itoa(int(cfg.window().Minutes())),
-		// The two switches.
-		Others: yesNo(cfg.AllowOthers), SaveHistory: yesNo(cfg.SaveHistory),
+		// The switch.
+		SaveHistory: yesNo(cfg.SaveHistory),
 	} // end of the values
 } // end of formFromSettings
 
@@ -221,29 +219,6 @@ func buildSettingsRows(cfg appSettings, addr ollamaAddress, run runInfo, typed s
 		// A restart is needed.
 		restart = true
 	} // end of the cleared address
-	// Whether the page is open to the network now.
-	openNow := lanListen(run.Listen)
-	// The network row's pending note.
-	pendNet := ""
-	// The saved choice differs from what runs, and the -listen option does not decide.
-	if run.ListenSource != sourceFlag && cfg.AllowOthers != openNow {
-		// Say so.
-		pendNet = "saved: " + map[bool]string{true: "Yes", false: "No"}[cfg.AllowOthers] + " (used after a restart)"
-		// A restart is needed.
-		restart = true
-	} // end of the pending network
-	// The -listen option overrides the saved choice.
-	if run.ListenSource == sourceFlag && cfg.AllowOthers {
-		// Say so.
-		pendNet = "the command-line option -listen overrides this"
-	} // end of the overridden network
-	// The words for the network row.
-	netNow := "No (this computer only)"
-	// Open now.
-	if openNow {
-		// The words.
-		netNow = "Yes (" + run.Listen + ")"
-	} // end of the network words
 	// The history file row's words.
 	histNow := "No"
 	// On.
@@ -251,204 +226,244 @@ func buildSettingsRows(cfg appSettings, addr ollamaAddress, run runInfo, typed s
 		// The words.
 		histNow = "Yes"
 	} // end of the history words
-	// The seven lines.
+	// The five lines.
 	rows := []settingsRow{
 		{Label: "Ollama address", Help: "Where Ollama listens, for example http://192.0.2.20:11434.", Name: "ollama_url", Kind: "text", Now: addr.URL.Redacted(), From: addr.Source, Pending: pendAddr, Typed: typed.Address, Default: defaultOllamaURL, Applies: "restart"},
 		{Label: "Check interval (seconds)", Help: "How often the monitor asks Ollama in the background, for example 10.", Name: "interval", Kind: "number", Now: strconv.Itoa(int(cfg.interval(sampleEvery).Seconds())), From: fromLayer(cfg.IntervalSeconds > 0), Typed: typed.Interval, Default: strconv.Itoa(int(sampleEvery.Seconds())), Applies: "at once", Min: minIntervalSeconds, Max: maxIntervalSeconds},
 		{Label: "Check timeout (seconds)", Help: "How long one status check waits for Ollama before it counts as failed, for example 5.", Name: "timeout", Kind: "number", Now: strconv.Itoa(int(cfg.timeout(defaultCheckTimeout).Seconds())), From: fromLayer(cfg.TimeoutSeconds > 0), Typed: typed.Timeout, Default: strconv.Itoa(int(defaultCheckTimeout.Seconds())), Applies: "at once", Min: minTimeoutSeconds, Max: maxTimeoutSeconds},
 		{Label: "Chart history (minutes)", Help: "How far back the charts look, for example 30.", Name: "history", Kind: "number", Now: strconv.Itoa(int(cfg.window().Minutes())), From: fromLayer(cfg.HistoryMinutes > 0), Typed: typed.History, Default: strconv.Itoa(int(chartWindow.Minutes())), Applies: "at once", Min: minHistoryMinutes, Max: maxHistoryMinutes},
-		{Label: "Let other machines open this page", Help: "Yes lets a browser on another computer open it; No keeps it on this computer.", Name: "others", Kind: "yesno", Now: netNow, From: run.ListenSource, Pending: pendNet, Typed: typed.Others, Default: "No", Applies: "restart"},
 		{Label: "Save check history to a file", Help: "Yes keeps the charts after a restart; No keeps them in memory only.", Name: "savehistory", Kind: "yesno", Now: histNow, From: fromLayer(cfg.SaveHistory), Typed: typed.SaveHistory, Default: "No", Applies: "at once"},
 	} // end of the rows
 	// Hand back the lines and whether a restart is waiting.
 	return rows, restart
 } // end of buildSettingsRows
 
-// settingsHandlers returns the page (GET) and the save (POST) handlers.
-func settingsHandlers(addr ollamaAddress, mon *monitor, token string) (http.HandlerFunc, http.HandlerFunc) {
+// settingsSite holds what the settings page and its save share: where Ollama is, the monitor, the page token, the page template, and the folders shown to the person.
+type settingsSite struct {
+	// addr is where Ollama is, and which layer supplied the address.
+	addr ollamaAddress
+	// mon is the monitor, with the saved settings and the history.
+	mon *monitor
+	// token is the page token that the form must carry.
+	token string
+	// page is the template of the settings page.
+	page *template.Template
+	// folder is the settings folder, as a clean path ("" when none is in use).
+	folder string
+	// dataFolder is the data folder, as a clean path.
+	dataFolder string
+	// stateFolder is the state folder, as a clean path.
+	stateFolder string
+} // end of settingsSite
+
+// cleanPath shows a folder as a clean path; an empty folder stays empty.
+func cleanPath(p string) string {
+	// No folder in use.
+	if p == "" {
+		// Nothing to show.
+		return ""
+	} // end of the empty case
+	// A clean path.
+	return filepath.Clean(p)
+} // end of cleanPath
+
+// newSettingsSite parses the template once and works out the folders shown to the person; Must stops the program at start-up if the template is broken, which a test would catch first.
+func newSettingsSite(addr ollamaAddress, mon *monitor, token string) *settingsSite {
 	// Parse the template once.
 	page := template.Must(template.New("settings").Funcs(i18nFuncs).Parse(settingsTemplateText + langbarTemplateText))
-	// The folder shown to the person.
-	folder := ""
-	// Only when a folder is in use.
-	if mon.store.dir != "" {
-		// Show it as a clean path.
-		folder = filepath.Clean(mon.store.dir)
-	} // end of the folder check
-	// The data and state folders shown to the person, as clean paths.
-	dataFolder, stateFolder := "", ""
-	// The data folder.
-	if d := dataRoot(); d != "" {
-		// Show it as a clean path.
-		dataFolder = filepath.Clean(d)
-	} // end of the data check
-	// The state folder.
-	if st := mon.store.stateFolder(); st != "" {
-		// Show it as a clean path.
-		stateFolder = filepath.Clean(st)
-	} // end of the state check
-	// render draws the page for the given typed values and problems.
-	render := func(w http.ResponseWriter, r *http.Request, typed settingsFormValues, problems []string, saved string, status int) {
-		// The saved settings.
-		cfg := mon.store.get()
-		// The lines and the restart flag.
-		rows, restart := buildSettingsRows(cfg, addr, mon.run, typed)
-		// Everything the template needs.
-		desk := desktopIcon{env: mon.denv, dir: mon.store.dir, dataDir: dataRoot()}
-		// The icon section's facts.
-		iconAvail, iconExists, iconPath := desk.available(), desk.exists(), desk.desktopPath()
-		// Whether the launcher is out of date, and the two picture paths.
-		iconStale, iconOld, iconNew := desk.staleness()
-		// The note after a button; unknown keys show nothing.
-		iconNote := iconNoteFor(r.URL.Query().Get("icon"), mon.denv.goos)
-		// Everything the template needs.
-		data := settingsPage{IconAvailable: iconAvail, IconExists: iconExists, IconPath: iconPath, IconNote: iconNote, IconStale: iconStale && iconAvail, IconOld: iconOld, IconNew: iconNew, Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: token, Rows: rows, Problems: problems, Saved: saved, RestartNeeded: restart, Note: mon.store.noteText(), Folder: folder, DataFolder: dataFolder, StateFolder: stateFolder}
-		// Build the page in memory first, so a template error gives a clean 500.
-		var buf bytes.Buffer
-		// Fill the template.
-		// Translate what was built in Go (English stays as it is).
-		data.localize()
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the cause in the terminal.
-			log.Printf("settings page: %v", err)
-			// Tell the browser plainly.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the error check
-		// The page is HTML in UTF-8.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// The page shows live values, so it is never cached.
-		w.Header().Set("Cache-Control", "no-store")
-		// The status (200, or 422 when a form was refused).
-		w.WriteHeader(status)
-		// Send it.
-		w.Write(buf.Bytes())
-	} // end of render
-	// show answers a plain visit.
-	show := func(w http.ResponseWriter, r *http.Request) {
-		// The note after a save comes in the address.
-		saved := r.URL.Query().Get("saved")
-		// Only the two known words are shown.
-		if saved != "saved" && saved != "reset" {
-			// Nothing.
-			saved = ""
-		} // end of the word check
-		// Draw it with the saved values.
-		render(w, r, formFromSettings(mon.store.get()), nil, saved, http.StatusOK)
-	} // end of show
-	// save answers the form.
-	save := func(w http.ResponseWriter, r *http.Request) {
-		// A form is small.
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		// It must come from this page.
-		if !sameOrigin(r) {
-			// Refuse.
-			http.Error(w, "request did not come from this page", http.StatusForbidden)
-			// Stop here.
-			return
-		} // end of the origin check
-		// Read the form.
-		if err := r.ParseForm(); err != nil {
-			// Refuse.
-			http.Error(w, "bad form", http.StatusBadRequest)
-			// Stop here.
-			return
-		} // end of the form check
-		// The token must match.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "bad token", http.StatusForbidden)
-			// Stop here.
-			return
-		} // end of the token check
-		// Back to the defaults: nothing is saved here. The form is filled with the default values, and the person decides: Save settings keeps them, Cancel leaves everything as it was.
-		if r.PostFormValue("action") == "defaults" {
-			// The default values as the form shows them.
-			render(w, r, formFromSettings(appSettings{}), nil, "draft", http.StatusOK)
-			// Stop here.
-			return
-		} // end of the defaults case
-		// What the person typed.
-		typed := settingsFormValues{
-			// The address.
-			Address: strings.TrimSpace(r.PostFormValue("ollama_url")),
-			// The numbers.
-			Interval: strings.TrimSpace(r.PostFormValue("interval")), Timeout: strings.TrimSpace(r.PostFormValue("timeout")), History: strings.TrimSpace(r.PostFormValue("history")),
-			// The switches; anything but yes is no.
-			Others: yesNo(r.PostFormValue("others") == "yes"), SaveHistory: yesNo(r.PostFormValue("savehistory") == "yes"),
-		} // end of the typed values
-		// The new settings; a value equal to the default is stored as "not set".
-		var next appSettings
-		// The problems of the typed texts.
-		var problems []string
-		// The address; the default address means not set.
-		if typed.Address != defaultOllamaURL {
+	// The finished site, with the folders of the settings, the data and the state.
+	return &settingsSite{addr: addr, mon: mon, token: token, page: page, folder: cleanPath(mon.store.dir), dataFolder: cleanPath(dataRoot()), stateFolder: cleanPath(mon.store.stateFolder())}
+} // end of newSettingsSite
+
+// render draws the page for the given typed values and problems.
+func (s *settingsSite) render(w http.ResponseWriter, r *http.Request, typed settingsFormValues, problems []string, saved string, status int) {
+	// The saved settings.
+	cfg := s.mon.store.get()
+	// The lines and the restart flag.
+	rows, restart := buildSettingsRows(cfg, s.addr, s.mon.run, typed)
+	// Everything the template needs.
+	desk := desktopIcon{env: s.mon.denv, dir: s.mon.store.dir, dataDir: dataRoot()}
+	// The icon section's facts.
+	iconAvail, iconExists, iconPath := desk.available(), desk.exists(), desk.desktopPath()
+	// Whether the launcher is out of date, and the two picture paths.
+	iconStale, iconOld, iconNew := desk.staleness()
+	// The note after a button; unknown keys show nothing.
+	iconNote := iconNoteFor(r.URL.Query().Get("icon"), s.mon.denv.goos)
+	// Everything the template needs.
+	data := settingsPage{IconAvailable: iconAvail, IconExists: iconExists, IconPath: iconPath, IconNote: iconNote, IconStale: iconStale && iconAvail, IconOld: iconOld, IconNew: iconNew, Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: s.token, Rows: rows, Problems: problems, Saved: saved, RestartNeeded: restart, Note: s.mon.store.noteText(), Folder: s.folder, DataFolder: s.dataFolder, StateFolder: s.stateFolder}
+	// Translate what was built in Go (English stays as it is).
+	data.localize()
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "settings page", data, pageOptions{Status: status, NoStore: true})
+} // end of render
+
+// savedWord keeps only the two words that the note after a save may show; anything else shows nothing.
+func savedWord(word string) string {
+	// The two known words.
+	if word == "saved" || word == "reset" {
+		// Show it.
+		return word
+	} // end of the word check
+	// Nothing.
+	return ""
+} // end of savedWord
+
+// show answers a plain visit.
+func (s *settingsSite) show(w http.ResponseWriter, r *http.Request) {
+	// The note after a save comes in the address; draw the page with the saved values.
+	s.render(w, r, formFromSettings(s.mon.store.get()), nil, savedWord(r.URL.Query().Get("saved")), http.StatusOK)
+} // end of show
+
+// formOK runs the checks every save needs: a small form from this page, readable, with the right token; ok is false when a refusal was already sent.
+func (s *settingsSite) formOK(w http.ResponseWriter, r *http.Request) bool {
+	// A form is small.
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	// It must come from this page.
+	if !sameOrigin(r) {
+		// Refuse.
+		http.Error(w, "request did not come from this page", http.StatusForbidden)
+		// Stop here.
+		return false
+	} // end of the origin check
+	// Read the form.
+	if err := r.ParseForm(); err != nil {
+		// Refuse.
+		http.Error(w, "bad form", http.StatusBadRequest)
+		// Stop here.
+		return false
+	} // end of the form check
+	// The token must match.
+	if !tokenValid(s.token, r.PostFormValue("token")) {
+		// Refuse.
+		http.Error(w, "bad token", http.StatusForbidden)
+		// Stop here.
+		return false
+	} // end of the token check
+	// All checks passed.
+	return true
+} // end of formOK
+
+// typedFromForm reads what the person typed; get returns the value of one form field.
+func typedFromForm(get func(string) string) settingsFormValues {
+	// The typed texts.
+	return settingsFormValues{
+		// The address.
+		Address: strings.TrimSpace(get("ollama_url")),
+		// The numbers.
+		Interval: strings.TrimSpace(get("interval")), Timeout: strings.TrimSpace(get("timeout")), History: strings.TrimSpace(get("history")),
+		// The switch; anything but yes is no.
+		SaveHistory: yesNo(get("savehistory") == "yes"),
+	} // end of the typed values
+} // end of typedFromForm
+
+// settingsFromTyped turns the typed texts into new settings (a value equal to the default is stored as "not set") and lists every problem of the texts and of the limits.
+func settingsFromTyped(typed settingsFormValues) (appSettings, []string) {
+	// The new settings.
+	var next appSettings
+	// The problems of the typed texts.
+	var problems []string
+	// The address; the default address means not set.
+	if typed.Address != defaultOllamaURL {
+		// Keep it.
+		next.OllamaURL = typed.Address
+	} // end of the address
+	// The three numbers, each with its own name for the message.
+	for _, f := range []struct {
+		// The text, the destination, the default and the name.
+		text string
+		dst  *int
+		def  int
+		name string
+	}{
+		{typed.Interval, &next.IntervalSeconds, int(sampleEvery.Seconds()), "Check interval"},
+		{typed.Timeout, &next.TimeoutSeconds, int(defaultCheckTimeout.Seconds()), "Check timeout"},
+		{typed.History, &next.HistoryMinutes, int(chartWindow.Minutes()), "Chart history"},
+	} {
+		// Read the number.
+		n, ok := numberOrZero(f.text)
+		// Not a whole number.
+		if !ok {
+			// Say so.
+			problems = append(problems, fmt.Sprintf("%s: use a whole number.", f.name))
+			// Next one.
+			continue
+		} // end of the number check
+		// A value equal to the default is stored as not set; the limits are checked below.
+		if n != f.def {
 			// Keep it.
-			next.OllamaURL = typed.Address
-		} // end of the address
-		// The three numbers, each with its own name for the message.
-		for _, f := range []struct {
-			// The text, the destination, the default and the name.
-			text string
-			dst  *int
-			def  int
-			name string
-		}{
-			{typed.Interval, &next.IntervalSeconds, int(sampleEvery.Seconds()), "Check interval"},
-			{typed.Timeout, &next.TimeoutSeconds, int(defaultCheckTimeout.Seconds()), "Check timeout"},
-			{typed.History, &next.HistoryMinutes, int(chartWindow.Minutes()), "Chart history"},
-		} {
-			// Read the number.
-			n, ok := numberOrZero(f.text)
-			// Not a whole number.
-			if !ok {
-				// Say so.
-				problems = append(problems, fmt.Sprintf("%s: use a whole number.", f.name))
-				// Next one.
-				continue
-			} // end of the number check
-			// A value equal to the default is stored as not set; the limits are checked below.
-			if n != f.def {
-				// Keep it.
-				*f.dst = n
-			} // end of the default check
-		} // end of the loop
-		// The two switches.
-		next.AllowOthers = typed.Others == "yes"
-		// The history file.
-		next.SaveHistory = typed.SaveHistory == "yes"
-		// Add the limit problems.
-		problems = append(problems, next.problems()...)
-		// Something is wrong: save nothing and show the form again as typed.
-		if len(problems) > 0 {
-			// Refused.
-			render(w, r, typed, problems, "", http.StatusUnprocessableEntity)
-			// Stop here.
-			return
-		} // end of the problem check
-		// The timeout against the interval must be checked with the values in use, because one of them may be at its default.
-		if next.timeout(defaultCheckTimeout) >= next.interval(sampleEvery) {
-			// Refused.
-			render(w, r, typed, []string{"Check timeout: it must be shorter than the check interval."}, "", http.StatusUnprocessableEntity)
-			// Stop here.
-			return
-		} // end of the overlap check
-		// Save.
-		if err := mon.store.put(next); err != nil {
-			// The file could not be written; nothing changed.
-			render(w, r, typed, []string{"The settings could not be saved: " + err.Error()}, "", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the save check
-		// Turning the history file on writes it soon; write what is in memory now so it is not empty.
-		if next.SaveHistory {
-			// A failed write is not fatal.
-			_ = mon.store.saveSamples(mon.hist.all())
-		} // end of the history write
-		// Show the page again with the note.
-		http.Redirect(w, r, "/settings?saved=saved", http.StatusSeeOther)
-	} // end of save
+			*f.dst = n
+		} // end of the default check
+	} // end of the loop
+	// The history file.
+	next.SaveHistory = typed.SaveHistory == "yes"
+	// Add the limit problems.
+	problems = append(problems, next.problems()...)
+	// The settings and what is wrong with them.
+	return next, problems
+} // end of settingsFromTyped
+
+// overlapProblem checks the timeout against the interval with the values in use, because one of them may be at its default; it returns the message, or "" when all is well.
+func overlapProblem(next appSettings) string {
+	// The timeout must be shorter than the interval.
+	if next.timeout(defaultCheckTimeout) >= next.interval(sampleEvery) {
+		// The message.
+		return "Check timeout: it must be shorter than the check interval."
+	} // end of the overlap check
+	// All well.
+	return ""
+} // end of overlapProblem
+
+// save answers the form.
+func (s *settingsSite) save(w http.ResponseWriter, r *http.Request) {
+	// The shared checks; a refusal was already sent.
+	if !s.formOK(w, r) {
+		// Stop here.
+		return
+	} // end of the checks
+	// Back to the defaults: nothing is saved here. The form is filled with the default values, and the person decides: Save settings keeps them, Cancel leaves everything as it was.
+	if r.PostFormValue("action") == "defaults" {
+		// The default values as the form shows them.
+		s.render(w, r, formFromSettings(appSettings{}), nil, "draft", http.StatusOK)
+		// Stop here.
+		return
+	} // end of the defaults case
+	// What the person typed, and the new settings made from it.
+	typed := typedFromForm(r.PostFormValue)
+	next, problems := settingsFromTyped(typed)
+	// Something is wrong: save nothing and show the form again as typed.
+	if len(problems) > 0 {
+		// Refused.
+		s.render(w, r, typed, problems, "", http.StatusUnprocessableEntity)
+		// Stop here.
+		return
+	} // end of the problem check
+	// The timeout must be shorter than the interval.
+	if msg := overlapProblem(next); msg != "" {
+		// Refused.
+		s.render(w, r, typed, []string{msg}, "", http.StatusUnprocessableEntity)
+		// Stop here.
+		return
+	} // end of the overlap check
+	// Save.
+	if err := s.mon.store.put(next); err != nil {
+		// The file could not be written; nothing changed.
+		s.render(w, r, typed, []string{"The settings could not be saved: " + err.Error()}, "", http.StatusInternalServerError)
+		// Stop here.
+		return
+	} // end of the save check
+	// Turning the history file on writes it soon; write what is in memory now so it is not empty.
+	if next.SaveHistory {
+		// A failed write is not fatal.
+		_ = s.mon.store.saveSamples(s.mon.hist.all())
+	} // end of the history write
+	// Show the page again with the note.
+	http.Redirect(w, r, "/settings?saved=saved", http.StatusSeeOther)
+} // end of save
+
+// settingsHandlers returns the page (GET) and the save (POST) handlers.
+func settingsHandlers(addr ollamaAddress, mon *monitor, token string) (http.HandlerFunc, http.HandlerFunc) {
+	// What both share.
+	s := newSettingsSite(addr, mon, token)
 	// Hand back both.
-	return show, save
+	return s.show, s.save
 } // end of settingsHandlers

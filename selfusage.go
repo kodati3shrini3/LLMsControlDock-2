@@ -249,7 +249,10 @@ func saveSelfEstimate(e selfEstimate) {
 		return
 	} // end of the close check
 	// Private to this person; not fatal on systems without file modes.
-	os.Chmod(tmp.Name(), 0o600)
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		// Log it; the file stays usable, and the folder itself is private.
+		log.Printf("About: the rights of the estimate file could not be set: %v", err)
+	} // end of the chmod check
 	// Put it in place in one step.
 	if err := os.Rename(tmp.Name(), filepath.Join(dir, selfEstimateFile)); err != nil {
 		// Log it.

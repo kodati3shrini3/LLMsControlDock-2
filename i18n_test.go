@@ -467,7 +467,7 @@ func TestIndexTableTranslated(t *testing.T) {
 	// German first.
 	_, _, de := getWith(t, h, "/", map[string]string{"Cookie": langCookieName + "=de"})
 	// Things that must be German.
-	for _, want := range []string{"Installierte Modelle", "Nicht geladen", "Mittleres Modell", "Bilder", "Zuletzt geändert", "Chat mit Bildern oder Audio (multimodal)", "Beispiel:", "Hilft bei der Entscheidung:", "Größe", "Hilfe", "Über dieses Programm"} {
+	for _, want := range []string{"Installierte Modelle", "Nicht geladen", "Mittleres Modell", "Bilder", "Zuletzt geändert", "Chat mit Bildern oder Audio (multimodal)", "Beispiel:", "Hilft bei der Entscheidung:", "Grösse", "Hilfe", "Über dieses Programm"} {
 		// It must be on the page.
 		if !strings.Contains(de, want) {
 			// Report it.
@@ -563,10 +563,10 @@ func TestEverySubPageHasTheLanguageSwitch(t *testing.T) {
 	} // end of the folder check
 	// Check each.
 	for _, f := range files {
-		// The main page has its own inline switch; the others are shared parts.
+		// The main page has its own inline switch; the others (tips, language bar, early-unload notice) are shared parts.
 		switch filepath.ToSlash(f) {
 		// Skip these.
-		case "web/index.html", "web/tips.html", "web/langbar.html":
+		case "web/index.html", "web/tips.html", "web/langbar.html", "web/earlynotice.html":
 			// Next file.
 			continue
 		} // end of the skip list
@@ -611,7 +611,7 @@ func TestSubPagesRenderInTheChosenLanguage(t *testing.T) {
 			t.Errorf("%s (German): lang attribute or back label wrong", path)
 		} // end of the German check
 		// Exactly one flag is current, and it is the German one.
-		if n := strings.Count(de, `aria-current="true"`); n != 1 || !strings.Contains(de, `flagbtn flagbtn-on" aria-current="true" aria-label="Sprache: Deutsch (aktuell)"`) {
+		if n := strings.Count(de, `aria-current="true"`); n != 1 || !strings.Contains(de, `segbtn on" aria-current="true" aria-label="Sprache: Deutsch (aktuell)"`) {
 			// Report it.
 			t.Errorf("%s (German): current flag wrong (%d marked)", path, n)
 		} // end of the flag check
@@ -669,7 +669,7 @@ func TestFindLLMPageFrameInEachLanguage(t *testing.T) {
 	rig := newThemeRig(t)
 	// What each language must show, and what must be gone.
 	cases := map[string][]string{
-		"de": {"Ihr Rechner (erforderlich)", "Was es können soll", "Einsatzgebiet", "Modellgröße", "Sortieren nach", "Meist heruntergeladen"},
+		"de": {"Ihr Rechner (erforderlich)", "Was es können soll", "Einsatzgebiet", "Modellgrösse", "Sortieren nach", "Meist heruntergeladen"},
 		"fr": {"Votre ordinateur (obligatoire)", "Ce qu'il doit faire", "Domaine d'utilisation", "Taille du modèle", "Trier par", "Les plus téléchargés"},
 	}
 	// Walk the languages.
@@ -819,7 +819,7 @@ func TestFindSentencesTranslate(t *testing.T) {
 		t.Errorf("en summary: %q", en)
 	} // end of the English summary check
 	// German.
-	if de := findSummaryL("de", 10, 42, 2, 1, "name", "2026-11-08 20:36:00 CET"); !strings.Contains(de, "42 Modelle passen zu Ihrer Auswahl") || !strings.Contains(de, "die ersten 10 nach Namen") || !strings.Contains(de, "2 Cloud-Modelle") || !strings.Contains(de, "1 Modell ohne Größenangabe") {
+	if de := findSummaryL("de", 10, 42, 2, 1, "name", "2026-11-08 20:36:00 CET"); !strings.Contains(de, "42 Modelle passen zu Ihrer Auswahl") || !strings.Contains(de, "die ersten 10 nach Namen") || !strings.Contains(de, "2 Cloud-Modelle") || !strings.Contains(de, "1 Modell ohne Grössenangabe") {
 		// Report it.
 		t.Errorf("de summary: %q", de)
 	} // end of the German summary check
@@ -1405,7 +1405,7 @@ func TestGearPageInEachLanguage(t *testing.T) {
 	gone := []string{"Review the changes", "Inference parameters", "Ollama's default", "New value", "Allowed values", "Set in the model", "Cancel, do not change", "Yes, save them", "How long a model stays loaded", "kept as they are"}
 	// The words each language must show on the settings page.
 	wants := map[string][]string{
-		"de": {"Einstellungen für <code>alpha:1b</code>", "Inferenzparameter", "Änderungen prüfen", "Zulässige Werte", "Neuer Wert", "Kontextgröße", "Temperatur", "Stoppwörter", "nicht festgelegt", "512 bis 131072", "bis zu 8 Wörter"},
+		"de": {"Einstellungen für <code>alpha:1b</code>", "Inferenzparameter", "Änderungen prüfen", "Zulässige Werte", "Neuer Wert", "Kontextgrösse", "Temperatur", "Stoppwörter", "nicht festgelegt", "512 bis 131072", "bis zu 8 Wörter"},
 		"fr": {"Réglages pour <code>alpha:1b</code>", "Paramètres d'inférence", "Vérifier les modifications", "Valeurs autorisées", "Nouvelle valeur", "Taille du contexte", "Température", "Mots d'arrêt", "non défini", "512 à 131072", "jusqu'à 8 mots"},
 	}
 	// Both languages.
@@ -1747,7 +1747,7 @@ func TestDeletePageInEachLanguage(t *testing.T) {
 		// The mismatch note is translated.
 		englishLeft(t, lang+" mismatch", body, []string{"did not match"})
 		// Delete the first model.
-		_, body = gearPostLang(t, rig, lang, "/delete/confirm", "alpha:1b")
+		_, body = gearPostLang(t, rig, lang, "/delete/confirm", "alpha:1b", "typed", "delete")
 		// The English must be gone.
 		englishLeft(t, lang+" done", body, []string{"no longer lists this model", "A snapshot of its inference parameters", "stays in the table", "Done."})
 		// The Restore page.
@@ -1778,8 +1778,8 @@ func langHeaders(lang string) map[string]string {
 func TestStopRetestModelfileSavedInEachLanguage(t *testing.T) {
 	// The texts to expect on each page.
 	wants := map[string]map[string][]string{
-		"de": {"mf": {"Modelfile von <code>alpha:1b</code>", "Nur lesbar:", "Nichts hier kann geändert werden."}, "stop": {"Die Überwachung stoppen?", "Ja, die Überwachung stoppen", "Nein, weiterlaufen lassen"}, "ask": {"Die Gruppe „Chat · Klein (1B bis unter 5B)“ erneut testen?", "Ja, 2 Modelle erneut testen", "Abbrechen, nicht testen", "Nein: jetzt im Speicher geladen"}, "end": {"ist beendet", "2 getestet, 0 fehlgeschlagen", "Den Vergleich anzeigen", "Getestet"}, "saved": {"Vergleich gespeichert", "Dateiname:", "Zurück zum Vergleich", "Nur zur Information."}},
-		"fr": {"mf": {"Modelfile de <code>alpha:1b</code>", "Lecture seule\u00a0:", "Rien ici ne peut être modifié."}, "stop": {"Arrêter le moniteur\u00a0?", "Oui, arrêter le moniteur", "Non, le laisser tourner"}, "ask": {"Retester le groupe «\u00a0Chat · Petit (de 1B à moins de 5B)\u00a0»\u00a0?", "Oui, retester 2 modèles", "Annuler, ne pas tester", "Non\u00a0: chargé en mémoire en ce moment"}, "end": {"est terminé", "2 testé(s), 0 en échec", "Afficher la comparaison", "Testé"}, "saved": {"Comparaison enregistrée", "Nom du fichier\u00a0:", "Retour à la comparaison", "À titre informatif uniquement."}},
+		"de": {"mf": {"Modelfile von <code>alpha:1b</code>", "Nur lesbar:", "Nichts hier kann geändert werden."}, "stop": {"Die Überwachung stoppen?", "Ja, die Überwachung stoppen", "Nein, weiterlaufen lassen"}, "ask": {"Die Gruppe „Chat · Klein (1B bis unter 5B)“ erneut testen?", "Ja, 2 Modelle erneut testen", "Abbrechen, nicht testen", "Nein: jetzt im Speicher geladen"}, "end": {"ist beendet", "2 getestet.", "Den Vergleich anzeigen", "Getestet"}, "saved": {"Vergleich gespeichert", "Dateiname:", "Zurück zum Vergleich", "Nur zur Information."}},
+		"fr": {"mf": {"Modelfile de <code>alpha:1b</code>", "Lecture seule\u00a0:", "Rien ici ne peut être modifié."}, "stop": {"Arrêter le moniteur\u00a0?", "Oui, arrêter le moniteur", "Non, le laisser tourner"}, "ask": {"Retester le groupe «\u00a0Chat · Petit (de 1B à moins de 5B)\u00a0»\u00a0?", "Oui, retester 2 modèles", "Annuler, ne pas tester", "Non\u00a0: chargé en mémoire en ce moment"}, "end": {"est terminé", "2 testé(s).", "Afficher la comparaison", "Testé"}, "saved": {"Comparaison enregistrée", "Nom du fichier\u00a0:", "Retour à la comparaison", "À titre informatif uniquement."}},
 	}
 	// Both languages.
 	for lang, want := range wants {
@@ -1845,7 +1845,7 @@ func TestStopRetestModelfileSavedInEachLanguage(t *testing.T) {
 		// The finished page.
 		wantsIn(t, lang+" retest end", body, want["end"])
 		// The English must be gone.
-		englishLeft(t, lang+" retest end", body, []string{"has ended", "tested, 0 failed", "Show the comparison", "Answer length known", "Previous test"})
+		englishLeft(t, lang+" retest end", body, []string{"has ended", "2 tested.", "Show the comparison", "Answer length known", "Previous test"})
 		// Two real tests so that the comparison can be saved.
 		perfPost(t, rig, "/performance/run", "chat:1b")
 		// The second one.
@@ -1957,7 +1957,7 @@ func TestMainPageBuiltTextsInEachLanguage(t *testing.T) {
 	rig, _ := perfRig(t, f)
 	// The texts to expect.
 	wants := map[string][]string{
-		"de": {"Überwachung gestartet: Ollama ist online", "Ollama hat 100 % von", "Zustand von Ollama im Zeitraum von", "Prozent des größten geladenen Modells", "Antwortzeit der Statusprüfung von Ollama"},
+		"de": {"Überwachung gestartet: Ollama ist online", "Ollama hat 100 % von", "Zustand von Ollama im Zeitraum von", "Prozent des grössten geladenen Modells", "Antwortzeit der Statusprüfung von Ollama"},
 		"fr": {"Moniteur démarré\u00a0: Ollama est en ligne", "Ollama a répondu à 100\u00a0% de", "État d'Ollama sur la période de", "pour cent du plus grand modèle chargé", "Temps de réponse de la vérification d'état d'Ollama"},
 	}
 	// Both languages.

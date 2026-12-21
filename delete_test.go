@@ -433,7 +433,7 @@ func TestDeleteConfirmDeletesAndRemembers(t *testing.T) {
 	// The rig.
 	rig, f, dir := delRig(t)
 	// Confirm the deletion.
-	res := post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
+	res := post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage)
 	// The page.
 	body := bodyOf(res)
 	// It says done.
@@ -513,7 +513,7 @@ func TestDeleteConfirmRefusesLoadedModel(t *testing.T) {
 	// The rig.
 	rig, f, _ := delRig(t)
 	// The loaded model, sent to the plain confirm step as a stale page might.
-	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"beta:7b"}}, fromThisPage))
+	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"beta:7b"}, "typed": {"delete"}}, fromThisPage))
 	// It must be sent back to the busy version.
 	if !strings.Contains(body, "may be in use") {
 		// Report it.
@@ -561,7 +561,7 @@ func TestDeleteFailuresAreHonest(t *testing.T) {
 	// Make the fake fail.
 	f.failDelete = true
 	// Confirm.
-	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage))
+	body := bodyOf(post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage))
 	// The plain reason.
 	if !strings.Contains(body, "Could not do this.") || !strings.Contains(body, "status 500") {
 		// Report it.
@@ -577,7 +577,7 @@ func TestDeleteFailuresAreHonest(t *testing.T) {
 	// Make the fake pretend.
 	f2.keepAfterDelete = true
 	// Confirm.
-	body = bodyOf(post(t, rig2.h, "/delete/confirm", url.Values{"token": {rig2.token}, "model": {"alpha:1b"}}, fromThisPage))
+	body = bodyOf(post(t, rig2.h, "/delete/confirm", url.Values{"token": {rig2.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage))
 	// The honest wording.
 	if !strings.Contains(body, "still listed") || strings.Contains(body, "Done.") {
 		// Report it.
@@ -651,7 +651,7 @@ func TestInstalledAgainHidesTheGhost(t *testing.T) {
 	// The rig.
 	rig, f, _ := delRig(t)
 	// Delete alpha.
-	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
+	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage)
 	// Somebody pulls it again.
 	f.mu.Lock()
 	// It is installed again.
@@ -752,6 +752,8 @@ func TestLibraryPath(t *testing.T) {
 		{"x:", "", "", false},
 		{"", "", "", false},
 		{"a?b=c:1", "", "", false},
+		// Parts that mean "this folder" or "the folder above" are never put into an address.
+		{"../x:1", "", "", false}, {"x/..:1", "", "", false}, {"x/y:..", "", "", false}, {"./y:1", "", "", false}, {"x/y:.", "", "", false},
 	} { // end of the cases
 		// Run it.
 		repo, tag, ok := libraryPath(c.name)
@@ -907,7 +909,7 @@ func TestRestorePageLibraryNotes(t *testing.T) {
 	// The answer.
 	f.reg.setReg(manifestPath("alpha", "1b"), 200, "m-alpha")
 	// Delete it.
-	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage)
+	post(t, rig.h, "/delete/confirm", url.Values{"token": {rig.token}, "model": {"alpha:1b"}, "typed": {"delete"}}, fromThisPage)
 	// Restore page while the library still has the same version.
 	body := bodyOf(post(t, rig.h, "/restore", url.Values{"token": {rig.token}, "model": {"alpha:1b"}}, fromThisPage))
 	// Identical copy, command shown.

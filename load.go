@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes holds the finished page.
-	"bytes"
 	// context lets a request be cancelled or given a deadline.
 	"context"
 	// embed lets the load page template be stored inside the executable (the blank name means we only need its side effect).
@@ -13,7 +12,6 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template builds HTML and escapes every inserted value.
 	"html/template"
 	// log prints messages to the terminal.
-	"log"
 	// net/http provides requests and status codes.
 	"net/http"
 	// net/url holds the parsed address type.
@@ -89,13 +87,7 @@ func keepAliveValue(choice string) (value any, ok bool) {
 	return nil, false
 } // end of keepAliveValue
 
-// loadModel asks Ollama to load one model now, without a prompt and without a keep-alive setting, so Ollama's own default time applies; it returns which request worked.
-func loadModel(ctx context.Context, base *url.URL, name string, timeout time.Duration) (string, error) {
-	// No keep-alive field.
-	return loadModelKeep(ctx, base, name, nil, timeout)
-} // end of loadModel
-
-// loadModelKeep is loadModel with an optional keep-alive value (nil means none); it returns which request worked.
+// loadModelKeep asks Ollama to load one model now, without a prompt, with an optional keep-alive value (nil means none, so Ollama's own default time applies); it returns which request worked.
 func loadModelKeep(ctx context.Context, base *url.URL, name string, keep any, timeout time.Duration) (string, error) {
 	// The body of the generate request.
 	body := map[string]any{"model": name}
@@ -137,7 +129,7 @@ func loadModelKeep(ctx context.Context, base *url.URL, name string, keep any, ti
 	} // end of the 400 case
 	// Any other status.
 	return "", fmt.Errorf("Ollama answered the load request with status %d", status)
-} // end of loadModel
+} // end of loadModelKeep
 
 // waitUntilLoaded asks Ollama until the model appears in the loaded list, for a limited time, and returns its entry.
 func waitUntilLoaded(ctx context.Context, base *url.URL, name string, timeout time.Duration) (loadedModel, bool, error) {
@@ -222,6 +214,12 @@ type loadPage struct {
 	Size string
 	// Token is the page token for the forms on this page.
 	Token string
+	// Notice is the early unload that the person has not dismissed yet; nil when there is none.
+	Notice *eventRow
+	// NoticeID identifies that event for the Dismiss button.
+	NoticeID string
+	// NoticeDismiss says whether the notice has a Dismiss button: only on the result pages, because the warning page is still waiting for a decision.
+	NoticeDismiss bool
 } // end of loadPage
 
 // memoryLevel compares free memory with the model's size and returns "short", "tight" or "".
@@ -259,9 +257,9 @@ func memoryFacts(u *url.URL, need int64) (avail, note, level string) {
 } // end of memoryFacts
 
 // loadHandlers builds the two handlers: the first shows the memory warning (it changes nothing), the second does the load.
-func loadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.HandlerFunc) {
+func loadHandlers(addr ollamaAddress, token string, events *eventLog) (http.HandlerFunc, http.HandlerFunc) {
 	// Read the template once; Must stops the program at start-up if the template is broken, which a test would catch first.
-	page := template.Must(template.New("load").Funcs(i18nFuncs).Parse(loadTemplateText + tipsTemplateText + langbarTemplateText))
+	page := template.Must(template.New("load").Funcs(i18nFuncs).Parse(loadTemplateText + tipsTemplateText + langbarTemplateText + earlynoticeTemplateText))
 	// The help bubble of the keep-alive heading never changes, so build it once.
 	keepTip := makeTip("tip-keep", "Keep-alive time")
 	// show builds the page in memory first, so a template error produces a clean 500 and not a half page.
@@ -271,71 +269,53 @@ func loadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Hand
 		data.Lang = langFromRequest(r)
 		// The saved text size, from the cookie; empty means the browser's own size.
 		data.Size = sizeFromRequest(r)
+		// An early unload that has not been dismissed gets a notice on the pages that belong to a load, because that is where the person is when Ollama makes room.
+		switch data.Kind {
+		// The answers after a load: read the models once first, so an unload from a few seconds ago is already in the log, and offer Dismiss.
+		case "done", "alreadyloaded", "stillnotloaded":
+			// Let the log see the models as they are now.
+			feedEvents(r.Context(), addr.URL, defaultCheckTimeout, events, checkOllama(r.Context(), addr.URL, defaultCheckTimeout))
+			// The notice, with its Dismiss button.
+			data.Notice, data.NoticeID = events.noticeFor(r, time.Now())
+			// Only with a notice is there anything to dismiss.
+			data.NoticeDismiss = data.Notice != nil
+		// The warning page: the same words, without a button that would send the person away from the decision.
+		case "confirm":
+			// The notice only.
+			data.Notice, data.NoticeID = events.noticeFor(r, time.Now())
+		} // end of the notice choice
 		// The choices and the bubble for the keep-alive row.
 		data.KeepOptions, data.KeepTip = keepChoices, keepTip
 		// Translate what Go built, on a copy, just before the page is drawn.
 		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason for the person running the program.
-			log.Printf("load page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// A page with a ticking timer, and the warning page with its waiting message, may run the monitor's own script, and nothing else.
-		if data.Seconds > 0 || data.Kind == "confirm" {
-			// Replace the strict policy by the one that allows the script file.
-			w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		} // end of the script policy
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the status line.
-		w.WriteHeader(status)
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "load page", data, pageOptions{Status: status, Policy: policyIf(data.Seconds > 0 || data.Kind == "confirm", contentSecurityPolicyWithScript)})
 	} // end of show
-	// check runs the checks both steps share: the model must be installed and not loaded yet; it returns the installed model, or false after the page was already shown.
+	// check runs the checks both steps share through the backend; it returns the installed model, or false after the page was already shown.
 	check := func(w http.ResponseWriter, r *http.Request, name string) (installedModel, bool) {
-		// Read the installed models now, not what the page showed earlier.
-		installed, err := fetchInstalled(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return installedModel{}, false
-		} // end of the installed read check
-		// The model must exist.
-		m, found := findInstalled(installed, name)
-		// Not installed.
-		if !found {
+		// The backend reads Ollama now, not what the page showed earlier.
+		res := checkLoadable(r.Context(), addr.URL, name)
+		// Turn the backend's answer into a page.
+		switch res.Outcome {
+		// Nothing in the way.
+		case outcomeOK:
+			// Hand the model back.
+			return res.Model, true
+		// Ollama could not be read: show the plain reason.
+		case outcomeReadFailed:
+			// The error page.
+			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: res.Detail})
+		// The model does not exist.
+		case outcomeNotInstalled:
 			// Say so.
 			show(w, r, http.StatusOK, loadPage{Kind: "notinstalled", Model: name})
-			// Stop here.
-			return installedModel{}, false
-		} // end of the installed check
-		// Read the loaded models.
-		loaded, err := fetchLoaded(r.Context(), addr.URL, defaultCheckTimeout)
-		// Ollama could not be read.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return installedModel{}, false
-		} // end of the loaded read check
 		// Already loaded: nothing to do.
-		if _, ok := findLoaded(loaded, name); ok {
+		case outcomeAlreadyLoaded:
 			// Say so.
 			show(w, r, http.StatusOK, loadPage{Kind: "alreadyloaded", Model: name})
-			// Stop here.
-			return installedModel{}, false
-		} // end of the loaded check
-		// All good.
-		return m, true
+		} // end of the outcome choice
+		// A page was shown.
+		return installedModel{}, false
 	} // end of check
 	// ask is the first step: it shows the memory figures and the default time with a Yes and a Cancel button; it never loads anything.
 	ask := func(w http.ResponseWriter, r *http.Request) {
@@ -383,35 +363,25 @@ func loadHandlers(addr ollamaAddress, token string) (http.HandlerFunc, http.Hand
 			// A page was already shown.
 			return
 		} // end of the model checks
-		// Tell the Stop page that a load is running; Ollama finishes it by itself, so nothing needs undoing.
-		defer activeWork.begin("loading of "+name+" (Ollama finishes the load by itself)", nil)()
-		// Ask Ollama to load it; this call returns when loading is finished, which can take a while.
-		if _, err := loadModelKeep(r.Context(), addr.URL, name, keep, loadTimeout); err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the load check
-		// Do not trust the 200 alone: ask until the model is in the loaded list.
-		m, found, err := waitUntilLoaded(r.Context(), addr.URL, name, defaultCheckTimeout)
-		// The list could not be read afterwards.
-		if err != nil {
-			// Show the plain reason.
-			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: err.Error()})
-			// Stop here.
-			return
-		} // end of the verify check
-		// Not listed: say so honestly.
-		if !found {
-			// Show that page.
+		// The backend loads the model and checks that Ollama lists it afterwards.
+		res := runLoad(r.Context(), addr.URL, name, keep)
+		// Turn the backend's answer into a page.
+		switch res.Outcome {
+		// Ollama could not be read, or refused: show the plain reason.
+		case outcomeReadFailed:
+			// The error page.
+			show(w, r, http.StatusBadGateway, loadPage{Kind: "error", Model: name, Detail: res.Detail})
+		// Not listed afterwards: say so honestly.
+		case outcomeStillNotLoaded:
+			// That page.
 			show(w, r, http.StatusOK, loadPage{Kind: "stillnotloaded", Model: name})
-			// Stop here.
-			return
-		} // end of the not-listed case
-		// Read the real unload time that Ollama reports for the loaded model.
-		exp, expOK := m.expiresTime()
-		// Show the result with the live timer.
-		show(w, r, http.StatusOK, loadPage{Kind: "done", Model: name, Remaining: remainingText(time.Now(), exp, expOK), Seconds: remainingSeconds(time.Now(), exp, expOK)})
+		// Loaded.
+		default:
+			// Read the real unload time that Ollama reports for the loaded model.
+			exp, expOK := res.Model.expiresTime()
+			// Show the result with the live timer.
+			show(w, r, http.StatusOK, loadPage{Kind: "done", Model: name, Remaining: remainingText(time.Now(), exp, expOK), Seconds: remainingSeconds(time.Now(), exp, expOK)})
+		} // end of the outcome choice
 	} // end of confirm
 	// Hand both back.
 	return ask, confirm

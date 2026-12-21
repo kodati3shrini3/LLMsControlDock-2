@@ -1328,7 +1328,7 @@ func TestButtonHighlightAndIconRules(t *testing.T) {
 		} // end of the look
 	} // end of the loop
 	// Every kind of button: pointed at, and reached with the keyboard.
-	for _, sel := range []string{".btn-plain", ".comparebtn", ".btn-solid", ".btn-load", ".btn-go", ".btn-danger", ".unload", ".load", ".switch", ".autobtn", ".gear", ".copybtn", ".backcircle"} {
+	for _, sel := range []string{".btn-plain", ".comparebtn", ".btn-solid", ".btn-load", ".btn-go", ".btn-danger", ".unload", ".load", ".hbtn-help", ".hbtn-about", ".hquit", ".gear", ".copybtn", ".backcircle"} {
 		// The rule must name both states.
 		for _, state := range []string{":hover", ":focus-visible"} {
 			// Look for it.

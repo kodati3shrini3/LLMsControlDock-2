@@ -2,8 +2,6 @@
 package main
 
 import ( // import lists the standard-library packages this file uses.
-	// bytes builds the page in memory first.
-	"bytes"
 	// context limits how long the reads may take.
 	"context"
 	// embed stores the page template inside the program.
@@ -12,8 +10,6 @@ import ( // import lists the standard-library packages this file uses.
 	"fmt"
 	// html/template fills the page and escapes every value.
 	"html/template"
-	// log reports a template error.
-	"log"
 	// net/http is the web server.
 	"net/http"
 	// os reads the home folder and one environment variable.
@@ -1402,388 +1398,520 @@ type findKept struct {
 	copyNote, instNote string
 } // end of findKept
 
-// findLLMHandlers makes the four handlers of the Find LLM page: the first shows the choices (or the kept results of the last search), the second reads the library and shows the models, the third forgets the kept search, the fourth sorts the kept results again; the second asks the public website, and only the address of its page leaves this computer.
-func findLLMHandlers(addr ollamaAddress, token string, store *perfStore) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
-	// keptMu guards kept, because requests run side by side.
-	var keptMu sync.Mutex
+// findReadLayout is how the time a list was read is written, with its zone.
+const findReadLayout = "2006-01-02 15:04:05 MST (UTC-07:00)"
+
+// findView is everything that one drawing of the Find LLM page needs besides the request; a struct, because a list of seventeen loose values is easy to mix up.
+type findView struct {
+	// sel holds the choices that were ticked and typed.
+	sel findSelection
+	// fm is what is known about the machine.
+	fm findMachine
+	// problems are the typing mistakes to show.
+	problems []string
+	// searched is true when results (even none) are being shown.
+	searched bool
+	// results are the models found, with their versions.
+	results []resultView
+	// cloudRes are the cloud-only models shown.
+	cloudRes []resultView
+	// cloudMore counts the cloud-only models that match but are not shown.
+	cloudMore int
+	// total, cloud and noSize are the counts the summary line needs.
+	total, cloud, noSize int
+	// errText is the reason nothing could be shown (empty when all is well).
+	errText string
+	// readAt says when the list was read, with its zone.
+	readAt string
+	// copyNote and instNote are the notes shown with the results.
+	copyNote, instNote string
+	// status is the HTTP status line to send.
+	status int
+} // end of findView
+
+// view makes the drawing of a kept search: exactly as it was found.
+func (k *findKept) view(fm findMachine) findView {
+	// Everything comes from the kept search; only the machine is read again.
+	return findView{sel: k.sel, fm: fm, searched: true, results: k.results, cloudRes: k.cloudRes, cloudMore: k.cloudMore, total: k.total, cloud: k.cloud, noSize: k.noSize, readAt: k.readAt, copyNote: k.copyNote, instNote: k.instNote, status: http.StatusOK}
+} // end of view
+
+// findSite holds what the four handlers of the Find LLM page share.
+type findSite struct {
+	// addr is where Ollama runs.
+	addr ollamaAddress
+	// token is the page token that every form must carry.
+	token string
+	// store holds the performance history (it marks installed versions).
+	store *perfStore
+	// page is the template, parsed once.
+	page *template.Template
+	// local says whether Ollama runs on this computer.
+	local bool
+	// tips are the help bubbles, by name.
+	tips map[string]tipView
+	// mu guards kept, because requests run side by side.
+	mu sync.Mutex
 	// kept is the last successful search; nil when there is none.
-	var kept *findKept
+	kept *findKept
+} // end of findSite
+
+// newFindSite parses the template once and builds the help bubbles.
+func newFindSite(addr ollamaAddress, token string, store *perfStore) *findSite {
+	// The shared values.
+	s := &findSite{addr: addr, token: token, store: store, local: isLocalAddress(addr.URL), tips: map[string]tipView{}}
 	// Parse the template once.
-	page := template.Must(template.New("findllm").Funcs(i18nFuncs).Parse(findLLMTemplateText + tipsTemplateText + langbarTemplateText))
-	// Whether Ollama runs on this computer.
-	local := isLocalAddress(addr.URL)
-	// The help bubbles, by name.
-	tips := map[string]tipView{}
-	// Build them from the table of texts.
+	s.page = template.Must(template.New("findllm").Funcs(i18nFuncs).Parse(findLLMTemplateText + tipsTemplateText + langbarTemplateText))
+	// Build the bubbles from the table of texts.
 	for key, heading := range findTipHeadings {
 		// One bubble.
-		tips[key] = makeFindTip("tip-find-"+key, heading)
+		s.tips[key] = makeFindTip("tip-find-"+key, heading)
 	} // end of the bubble loop
-	// render draws the page for a selection.
-	render := func(w http.ResponseWriter, r *http.Request, sel findSelection, fm findMachine, problems []string, searched bool, results []resultView, cloudRes []resultView, cloudMore int, total, cloud, noSize int, errText, readAt, copyNote, instNote string, status int) {
-		// The tick boxes.
-		data := findPage{Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: token, Tips: tips, Chat: sel.Chat, AnyMode: sel.Any, DomainAnyMode: sel.DomainAny, SortName: sortOrder(sel.Sort) == "name", SortUpdated: sortOrder(sel.Sort) == "updated", UpdatedNote: updatedNote(sel.Sort, results, cloudRes), Problems: problems, Searched: searched, Error: errText, ReadAt: readAt, CopyNote: copyNote, InstalledNote: instNote, CloudResults: cloudRes, CloudMore: cloudMore, Results: results, Summary: findSummaryL(langFromRequest(r), len(results), total, cloud, noSize, sel.Sort, readAt)}
-		// The abilities.
-		for _, k := range abilityKeys {
-			// One box.
-			data.Abilities = append(data.Abilities, findTick{Name: "ab_" + k, Label: findAbilityLabels[k], On: sel.Abilities[k], Tip: tips[k]})
-		} // end of the abilities
-		// The size classes.
-		for _, c := range paramClasses {
-			// One box.
-			data.Sizes = append(data.Sizes, findTick{Name: "sz_" + c.Key, Label: c.Label, Range: c.Range, On: sel.Sizes[c.Key]})
-		} // end of the sizes
-		// The memory classes.
-		for _, c := range contextClasses {
-			// One box.
-			data.Contexts = append(data.Contexts, findTick{Name: "cx_" + c.Key, Label: c.Label, Range: c.Range, On: sel.Contexts[c.Key]})
-		} // end of the contexts
-		// The boxes of the fields of use.
-		for _, d := range findDomains {
-			// One box.
-			data.Domains = append(data.Domains, domainTick{Name: "dom_" + d.Key, Label: d.Label, Tip: d.Tip, TipID: "tip-dom-" + d.Key, On: sel.Domains[d.Key]})
-		} // end of the fields
-		// The typed numbers.
-		data.Disk, data.Mem = numberText(sel.DiskGB), numberText(sel.MemGB)
-		// Where the disk number comes from.
-		switch {
-		// Ollama is elsewhere.
-		case fm.Remote:
-			// Say so.
-			data.DiskNote = "Ollama is on another computer, so nothing was measured here. Type the free space on that computer, or leave it empty to skip this check."
-		// Measured.
-		case fm.DiskWhere != "":
-			// Say where.
-			data.DiskNote = "Measured on the disk of " + fm.DiskWhere + ". If Ollama runs in Docker or keeps its models on another disk, type the free space of that disk instead."
-		// Not measured.
-		default:
-			// Say so.
-			data.DiskNote = "The free space could not be measured. Type it, or leave it empty to skip this check."
-		} // end of the disk note
-		// Where the memory number comes from.
-		switch {
-		// Ollama is elsewhere.
-		case fm.Remote:
-			// Say so.
-			data.MemNote = "Type the memory of the computer Ollama runs on, or leave it empty to skip this check."
-		// Measured.
-		case fm.MemGB >= 0:
-			// Say so.
-			data.MemNote = "Measured: the total memory of this computer. On a computer with a graphics card that has its own memory, use that memory instead."
-		// Not measured.
-		default:
-			// Say so.
-			data.MemNote = "The memory could not be measured. Type it, or leave it empty to skip this check."
-		} // end of the memory note
-		// The graphics card.
-		switch {
-		// Ollama is elsewhere.
-		case fm.Remote:
-			// Say so.
-			data.GPU = "Not known (Ollama is on another computer)"
-		// Found.
-		case fm.GPU != "":
-			// The name.
-			data.GPU = "Found: " + fm.GPU
-		// Not found.
-		default:
-			// Say so.
-			data.GPU = "Not found by the graphics tool; models would run on the processor"
-		} // end of the graphics note
-		// The state icons, each with its own tooltip name, so no two tooltips share a name.
-		for ri := range data.Results {
-			// The model's icon.
-			data.Results[ri].Icon = modelIcon(data.Results[ri].State, fmt.Sprintf("tipstate-%d", ri))
-			// A model that fits but needs a newer Ollama gets the warning symbol instead of the check mark.
-			if data.Results[ri].State == "fits" && data.Results[ri].OllamaState == "old" {
+	// Ready.
+	return s
+} // end of newFindSite
+
+// findLLMHandlers makes the four handlers of the Find LLM page: the first shows the choices (or the kept results of the last search), the second reads the library and shows the models, the third forgets the kept search, the fourth sorts the kept results again; the second asks the public website, and only the address of its page leaves this computer.
+func findLLMHandlers(addr ollamaAddress, token string, store *perfStore) (http.HandlerFunc, http.HandlerFunc, http.HandlerFunc, http.HandlerFunc) {
+	// One shared state for all four.
+	s := newFindSite(addr, token, store)
+	// Hand back all four.
+	return s.show, s.search, s.reset, s.resort
+} // end of findLLMHandlers
+
+// keptNow returns the kept search (nil when there is none).
+func (s *findSite) keptNow() *findKept {
+	// Take the lock.
+	s.mu.Lock()
+	// Release it at the end.
+	defer s.mu.Unlock()
+	// The kept search.
+	return s.kept
+} // end of keptNow
+
+// setKept keeps a search in memory, so a visit to the monitor and back shows it again; nil forgets it.
+func (s *findSite) setKept(k *findKept) {
+	// Take the lock.
+	s.mu.Lock()
+	// Release it at the end.
+	defer s.mu.Unlock()
+	// Keep it.
+	s.kept = k
+} // end of setKept
+
+// tokenOK checks the page token of a form and answers 403 itself when it is wrong.
+func (s *findSite) tokenOK(w http.ResponseWriter, r *http.Request) bool {
+	// Only the page's own form may do this.
+	if !tokenValid(s.token, r.PostFormValue("token")) {
+		// Refuse.
+		http.Error(w, "forbidden", http.StatusForbidden)
+		// Stop.
+		return false
+	} // end of the token check
+	// Allowed.
+	return true
+} // end of tokenOK
+
+// machineNotes says where the disk number, the memory number and the graphics card text come from.
+func machineNotes(fm findMachine) (diskNote, memNote, gpu string) {
+	// Where the disk number comes from.
+	switch {
+	// Ollama is elsewhere.
+	case fm.Remote:
+		// Say so.
+		diskNote = "Ollama is on another computer, so nothing was measured here. Type the free space on that computer, or leave it empty to skip this check."
+	// Measured.
+	case fm.DiskWhere != "":
+		// Say where.
+		diskNote = "Measured on the disk of " + fm.DiskWhere + ". If Ollama runs in Docker or keeps its models on another disk, type the free space of that disk instead."
+	// Not measured.
+	default:
+		// Say so.
+		diskNote = "The free space could not be measured. Type it, or leave it empty to skip this check."
+	} // end of the disk note
+	// Where the memory number comes from.
+	switch {
+	// Ollama is elsewhere.
+	case fm.Remote:
+		// Say so.
+		memNote = "Type the memory of the computer Ollama runs on, or leave it empty to skip this check."
+	// Measured.
+	case fm.MemGB >= 0:
+		// Say so.
+		memNote = "Measured: the total memory of this computer. On a computer with a graphics card that has its own memory, use that memory instead."
+	// Not measured.
+	default:
+		// Say so.
+		memNote = "The memory could not be measured. Type it, or leave it empty to skip this check."
+	} // end of the memory note
+	// The graphics card.
+	switch {
+	// Ollama is elsewhere.
+	case fm.Remote:
+		// Say so.
+		gpu = "Not known (Ollama is on another computer)"
+	// Found.
+	case fm.GPU != "":
+		// The name.
+		gpu = "Found: " + fm.GPU
+	// Not found.
+	default:
+		// Say so.
+		gpu = "Not found by the graphics tool; models would run on the processor"
+	} // end of the graphics note
+	// All three.
+	return diskNote, memNote, gpu
+} // end of machineNotes
+
+// pageFor makes the page data for one drawing: the tick boxes, the typed numbers and the notes about the machine; the icons and flags are added afterwards.
+func (s *findSite) pageFor(r *http.Request, v findView) findPage {
+	// The basic data.
+	data := findPage{Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: s.token, Tips: s.tips, Chat: v.sel.Chat, AnyMode: v.sel.Any, DomainAnyMode: v.sel.DomainAny, SortName: sortOrder(v.sel.Sort) == "name", SortUpdated: sortOrder(v.sel.Sort) == "updated", UpdatedNote: updatedNote(v.sel.Sort, v.results, v.cloudRes), Problems: v.problems, Searched: v.searched, Error: v.errText, ReadAt: v.readAt, CopyNote: v.copyNote, InstalledNote: v.instNote, CloudResults: v.cloudRes, CloudMore: v.cloudMore, Results: v.results, Summary: findSummaryL(langFromRequest(r), len(v.results), v.total, v.cloud, v.noSize, v.sel.Sort, v.readAt)}
+	// The abilities.
+	for _, k := range abilityKeys {
+		// One box.
+		data.Abilities = append(data.Abilities, findTick{Name: "ab_" + k, Label: findAbilityLabels[k], On: v.sel.Abilities[k], Tip: s.tips[k]})
+	} // end of the abilities
+	// The size classes.
+	for _, c := range paramClasses {
+		// One box.
+		data.Sizes = append(data.Sizes, findTick{Name: "sz_" + c.Key, Label: c.Label, Range: c.Range, On: v.sel.Sizes[c.Key]})
+	} // end of the sizes
+	// The memory classes.
+	for _, c := range contextClasses {
+		// One box.
+		data.Contexts = append(data.Contexts, findTick{Name: "cx_" + c.Key, Label: c.Label, Range: c.Range, On: v.sel.Contexts[c.Key]})
+	} // end of the contexts
+	// The boxes of the fields of use.
+	for _, d := range findDomains {
+		// One box.
+		data.Domains = append(data.Domains, domainTick{Name: "dom_" + d.Key, Label: d.Label, Tip: d.Tip, TipID: "tip-dom-" + d.Key, On: v.sel.Domains[d.Key]})
+	} // end of the fields
+	// The typed numbers.
+	data.Disk, data.Mem = numberText(v.sel.DiskGB), numberText(v.sel.MemGB)
+	// Where the numbers and the graphics card come from.
+	data.DiskNote, data.MemNote, data.GPU = machineNotes(v.fm)
+	// Ready.
+	return data
+} // end of pageFor
+
+// markFindIcons gives each result its state icon, each with its own tooltip name, so no two tooltips share a name.
+func markFindIcons(data *findPage) {
+	// The state icons.
+	for ri := range data.Results {
+		// The model's icon.
+		data.Results[ri].Icon = modelIcon(data.Results[ri].State, fmt.Sprintf("tipstate-%d", ri))
+		// A model that fits but needs a newer Ollama gets the warning symbol instead of the check mark.
+		if data.Results[ri].State == "fits" && data.Results[ri].OllamaState == "old" {
+			// The triangle.
+			data.Results[ri].Icon = iconView{Kind: "warn", Label: "Needs a newer Ollama", ID: fmt.Sprintf("tipstate-%d", ri), Text: tipModelOld}
+		} // end of the model warning
+		// Each version's icon.
+		for vi := range data.Results[ri].Versions {
+			// One version.
+			data.Results[ri].Versions[vi].Icon = versionIcon(data.Results[ri].Versions[vi].Fits, fmt.Sprintf("tipver-%d-%d", ri, vi))
+			// A version that fits but needs a newer Ollama gets the warning symbol too.
+			if data.Results[ri].Versions[vi].NeedsUpdate {
 				// The triangle.
-				data.Results[ri].Icon = iconView{Kind: "warn", Label: "Needs a newer Ollama", ID: fmt.Sprintf("tipstate-%d", ri), Text: tipModelOld}
-			} // end of the model warning
-			// Each version's icon.
-			for vi := range data.Results[ri].Versions {
-				// One version.
-				data.Results[ri].Versions[vi].Icon = versionIcon(data.Results[ri].Versions[vi].Fits, fmt.Sprintf("tipver-%d-%d", ri, vi))
-				// A version that fits but needs a newer Ollama gets the warning symbol too.
-				if data.Results[ri].Versions[vi].NeedsUpdate {
-					// The triangle.
-					data.Results[ri].Versions[vi].Icon = iconView{Kind: "warn", Label: "Needs a newer Ollama", ID: fmt.Sprintf("tipver-%d-%d", ri, vi), Text: tipVersionOld}
-				} // end of the version warning
-			} // end of the version loop
-		} // end of the model loop
-		// The cloud section's icons.
-		for ci := range data.CloudResults {
-			// One cloud model.
-			data.CloudResults[ci].Icon = modelIcon("cloud", fmt.Sprintf("tipcloud-%d", ci))
-		} // end of the cloud loop
-		// Copy buttons are offered only next to versions that fit.
-		for _, res := range data.Results {
-			// Look at each version.
-			for _, v := range res.Versions {
-				// Count the installed versions.
-				if v.Installed {
-					// One more.
-					data.InstalledCount++
-				} // end of the installed count
-				// An update age is shown.
-				if v.Age != "" {
-					// Explain the ages once.
-					data.AgeNote = true
-				} // end of the age check
-				// One that fits is enough.
-				if v.Fits {
-					// Show the buttons.
-					data.ShowCopy = true
-				} // end of the fit check
-			} // end of the version loop
-		} // end of the model loop
-		// Models are listed: a change of the Sort by choice may re-sort them.
-		data.CanResort = searched && len(results)+len(cloudRes) > 0
-		// Build the page in memory first, so a template error gives a clean 500.
-		var buf bytes.Buffer
-		// Fill the template.
-		// Translate what was built in Go (English stays as it is).
-		data.localize()
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("find LLM page error: %v", err)
-			// A plain 500.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop.
-			return
-		} // end of the template check
-		// A page with Copy buttons may run the monitor's own script file, and nothing else.
-		if data.ShowCopy || data.CanResort {
-			// Replace the strict policy by the one that allows the script file.
-			w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		} // end of the script policy
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// The status.
-		w.WriteHeader(status)
-		// Send the page.
-		w.Write(buf.Bytes())
-	} // end of render
-	// show draws the choices with the defaults and the measured machine figures; it asks nothing from the internet.
-	show := func(w http.ResponseWriter, r *http.Request) {
-		// Read the machine.
-		fm := readFindMachine(r.Context(), local)
-		// The last successful search, if there is one.
-		keptMu.Lock()
-		k := kept
-		keptMu.Unlock()
-		// Show it again, exactly as it was found, until a new search or the reset.
-		if k != nil {
-			// Draw the kept choices and results.
-			render(w, r, k.sel, fm, nil, true, k.results, k.cloudRes, k.cloudMore, k.total, k.cloud, k.noSize, "", k.readAt, k.copyNote, k.instNote, http.StatusOK)
-			// Done.
-			return
-		} // end of the kept check
-		// The starting choices: chat and writing, small and medium models, no ability or memory filter.
-		sel := findSelection{Chat: true, Abilities: map[string]bool{}, Sizes: map[string]bool{"small": true, "medium": true}, Contexts: map[string]bool{}, DiskGB: fm.DiskGB, MemGB: fm.MemGB}
-		// Draw.
-		render(w, r, sel, fm, nil, false, nil, nil, 0, 0, 0, 0, "", "", "", "", http.StatusOK)
-	} // end of show
-	// search reads the library and shows the models.
-	search := func(w http.ResponseWriter, r *http.Request) {
-		// Only the page's own form may start a search (it reads the internet).
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "forbidden", http.StatusForbidden)
-			// Stop.
-			return
-		} // end of the token check
-		// Read the machine again, for the notes.
-		fm := readFindMachine(r.Context(), local)
-		// The typed choices.
-		sel, problems := parseFindForm(r.PostFormValue)
-		// Typed wrongly: show the form again, read nothing.
-		if len(problems) > 0 {
-			// Draw with the problems.
-			render(w, r, sel, fm, problems, false, nil, nil, 0, 0, 0, 0, "", "", "", "", http.StatusBadRequest)
-			// Stop.
-			return
-		} // end of the problem check
-		// Read the current list from the library.
-		models, at, err := liveSiteList(r.Context(), time.Now)
-		// Whether the list is a saved copy, and the note that says so.
-		var copyNote string
-		// It could not be read live: use the saved copy, clearly dated, or say why nothing is shown.
-		if err != nil {
-			// The saved copy of the last successful reading.
-			saved, savedAt, cerr := loadLibraryCopy()
-			// No usable copy: say why, show no data.
-			if cerr != nil {
-				// Draw with the reason.
-				render(w, r, sel, fm, nil, true, nil, nil, 0, 0, 0, 0, "The Ollama library could not be read just now: "+err.Error()+". No saved copy of the list exists yet (one is saved after each successful search), so nothing is shown rather than something that may be out of date.", "", "", "", http.StatusOK)
-				// Stop.
+				data.Results[ri].Versions[vi].Icon = iconView{Kind: "warn", Label: "Needs a newer Ollama", ID: fmt.Sprintf("tipver-%d-%d", ri, vi), Text: tipVersionOld}
+			} // end of the version warning
+		} // end of the version loop
+	} // end of the model loop
+	// The cloud section's icons.
+	for ci := range data.CloudResults {
+		// One cloud model.
+		data.CloudResults[ci].Icon = modelIcon("cloud", fmt.Sprintf("tipcloud-%d", ci))
+	} // end of the cloud loop
+} // end of markFindIcons
+
+// countFindFlags counts the installed versions and sets the flags that depend on what is listed: copy buttons are offered only next to versions that fit.
+func countFindFlags(data *findPage) {
+	// Look at each model.
+	for _, res := range data.Results {
+		// Look at each version.
+		for _, v := range res.Versions {
+			// Count the installed versions.
+			if v.Installed {
+				// One more.
+				data.InstalledCount++
+			} // end of the installed count
+			// An update age is shown.
+			if v.Age != "" {
+				// Explain the ages once.
+				data.AgeNote = true
+			} // end of the age check
+			// One that fits is enough.
+			if v.Fits {
+				// Show the buttons.
+				data.ShowCopy = true
+			} // end of the fit check
+		} // end of the version loop
+	} // end of the model loop
+} // end of countFindFlags
+
+// render draws the page for one view.
+func (s *findSite) render(w http.ResponseWriter, r *http.Request, v findView) {
+	// The tick boxes, the numbers and the notes.
+	data := s.pageFor(r, v)
+	// The icons.
+	markFindIcons(&data)
+	// The flags.
+	countFindFlags(&data)
+	// Models are listed: a change of the Sort by choice may re-sort them.
+	data.CanResort = v.searched && len(v.results)+len(v.cloudRes) > 0
+	// Translate what was built in Go (English stays as it is).
+	data.localize()
+	// Draw the page in the one shared place.
+	renderPage(w, s.page, "find LLM page", data, pageOptions{Status: v.status, Policy: policyIf(data.ShowCopy || data.CanResort, contentSecurityPolicyWithScript)})
+} // end of render
+
+// show draws the choices with the defaults and the measured machine figures; it asks nothing from the internet.
+func (s *findSite) show(w http.ResponseWriter, r *http.Request) {
+	// Read the machine.
+	fm := readFindMachine(r.Context(), s.local)
+	// Show the last successful search again, exactly as it was found, until a new search or the reset.
+	if k := s.keptNow(); k != nil {
+		// Draw the kept choices and results.
+		s.render(w, r, k.view(fm))
+		// Done.
+		return
+	} // end of the kept check
+	// The starting choices: chat and writing, small and medium models, no ability or memory filter.
+	sel := findSelection{Chat: true, Abilities: map[string]bool{}, Sizes: map[string]bool{"small": true, "medium": true}, Contexts: map[string]bool{}, DiskGB: fm.DiskGB, MemGB: fm.MemGB}
+	// Draw.
+	s.render(w, r, findView{sel: sel, fm: fm, status: http.StatusOK})
+} // end of show
+
+// libraryList is the list of models that a search works with, and the note when it is only a saved copy.
+type libraryList struct {
+	// models are the models of the library.
+	models []siteModel
+	// at is when the list was read.
+	at time.Time
+	// copyNote says that the list is a saved copy (empty for a live reading).
+	copyNote string
+} // end of libraryList
+
+// readLibraryList reads the current list from the library; when that fails it uses the saved copy, clearly dated; when there is no copy either it returns the reason as the second value, and nothing is shown.
+func readLibraryList(ctx context.Context) (libraryList, string) {
+	// Read the current list from the library.
+	models, at, err := liveSiteList(ctx, time.Now)
+	// A live reading is kept for the next time ollama.com cannot be reached.
+	if err == nil {
+		// Keep it.
+		saveLibraryCopy(models, at)
+		// Use it.
+		return libraryList{models: models, at: at}, ""
+	} // end of the live check
+	// The saved copy of the last successful reading.
+	saved, savedAt, cerr := loadLibraryCopy()
+	// No usable copy: say why, show no data.
+	if cerr != nil {
+		// The reason.
+		return libraryList{}, "The Ollama library could not be read just now: " + err.Error() + ". No saved copy of the list exists yet (one is saved after each successful search), so nothing is shown rather than something that may be out of date."
+	} // end of the copy check
+	// Work with the copy, with the reason and the date.
+	return libraryList{models: saved, at: savedAt, copyNote: "ollama.com could not be reached just now (" + err.Error() + "). This is a saved copy of the library list from " + savedAt.Format(findReadLayout) + ", so it may be out of date. The versions and sizes of each model cannot be checked now; open the official page of a model to see them."}, ""
+} // end of readLibraryList
+
+// fillResults reads the tags page of each shown model, side by side (at most findParallel at the same time), and puts the models with a fitting version first.
+func fillResults(ctx context.Context, shown []siteModel, sel findSelection, copyNote string, mark func(string) (bool, string), runVer checkResult) []resultView {
+	// The results, filled side by side.
+	results := make([]resultView, len(shown))
+	// Wait for all of them.
+	var wg sync.WaitGroup
+	// At most findParallel at the same time.
+	gate := make(chan struct{}, findParallel)
+	// Start one read per model.
+	for i := range shown {
+		// One more to wait for.
+		wg.Add(1)
+		// Take a place.
+		gate <- struct{}{}
+		// Run it.
+		go func(i int) {
+			// Free the place and report done.
+			defer func() { <-gate; wg.Done() }()
+			// A saved copy means ollama.com is not reachable: do not wait for it again for every model.
+			if copyNote != "" {
+				// Never guess: the model is listed without versions.
+				results[i] = buildResult(shown[i], nil, "ollama.com could not be reached", sel, mark)
+				// Done.
 				return
 			} // end of the copy check
-			// Work with the copy.
-			models, at = saved, savedAt
-			// The note, with the reason and the date.
-			copyNote = "ollama.com could not be reached just now (" + err.Error() + "). This is a saved copy of the library list from " + at.Format("2006-01-02 15:04:05 MST (UTC-07:00)") + ", so it may be out of date. The versions and sizes of each model cannot be checked now; open the official page of a model to see them."
-		} else {
-			// A live reading is kept for the next time ollama.com cannot be reached.
-			saveLibraryCopy(models, at)
-		} // end of the read check
-		// Apply the choices the list can answer.
-		cands, noSize, cloud := findCandidates(models, sel)
-		// The first ones get their tags pages read.
-		shown := cands
-		// Cut the list.
-		if len(shown) > maxFindResults {
-			// Keep the first ones of the chosen order.
-			shown = shown[:maxFindResults]
-		} // end of the cut
-		// What is installed here now, so installed versions can be marked; if Ollama cannot be read, nothing is marked and the page says so.
-		inst, instErr := fetchInstalled(r.Context(), addr.URL, defaultCheckTimeout)
-		// The marker for the versions (nil when the list could not be read).
-		mark := installedMarker(inst, store, instErr == nil)
-		// The version of the Ollama that is running, to judge the models that need a newer one.
-		runVer := checkOllama(r.Context(), addr.URL, defaultCheckTimeout)
-		// The results, filled side by side.
-		results := make([]resultView, len(shown))
-		// Wait for all of them.
-		var wg sync.WaitGroup
-		// At most findParallel at the same time.
-		gate := make(chan struct{}, findParallel)
-		// Start one read per model.
-		for i := range shown {
-			// One more to wait for.
-			wg.Add(1)
-			// Take a place.
-			gate <- struct{}{}
-			// Run it.
-			go func(i int) {
-				// Free the place and report done.
-				defer func() { <-gate; wg.Done() }()
-				// A saved copy means ollama.com is not reachable: do not wait for it again for every model.
-				if copyNote != "" {
-					// Never guess: the model is listed without versions.
-					results[i] = buildResult(shown[i], nil, "ollama.com could not be reached", sel, mark)
-					// Done.
-					return
-				} // end of the copy check
-				// Read the tags page.
-				tags, terr := fetchSiteTags(r.Context(), shown[i].Name)
-				// A failure.
-				if terr != nil {
-					// Never guess: the model is listed without versions.
-					results[i] = buildResult(shown[i], nil, terr.Error(), sel, mark)
-					// Done.
-					return
-				} // end of the failure check
-				// The model with its versions.
-				results[i] = buildResult(shown[i], tags, "", sel, mark)
-				// The model's own page may say which Ollama version it needs; when the page cannot be read, nothing is said about it.
-				if txt, perr := fetchSiteModelText(r.Context(), shown[i].Name); perr == nil {
-					// A sentence of the kind "requires Ollama 0.35.1 or later".
-					if need, ok := ollamaNeeded(txt); ok {
-						// Record it and judge it against the running version.
-						applyOllamaNeed(&results[i], need, runVer)
-					} // end of the sentence check
-				} // end of the page check
-			}(i) // end of the goroutine
-		} // end of the model loop
-		// Wait.
-		wg.Wait()
-		// Models with a fitting version first (the order of popularity is kept inside each group).
-		sort.SliceStable(results, func(i, j int) bool {
-			// A model that fits somewhere comes first.
-			return (results[i].FitCount > 0) && (results[j].FitCount == 0)
-		}) // end of the sort
-		// When the installed models could not be read, say so, because then no version is marked (not needed for a saved copy, which shows no versions).
-		var instNote string
-		// The reading failed while versions are shown.
-		if instErr != nil && copyNote == "" {
-			// The reason, in plain words.
-			instNote = "The installed models could not be read just now (" + instErr.Error() + "), so installed versions are not marked."
-		} // end of the note check
-		// A label on ollama.com that this program does not know is reported instead of ignored.
-		if lab := unknownLabelNote(models); lab != "" {
-			// Keep an earlier note and add this one.
-			if instNote != "" {
-				// A space between the two sentences.
-				instNote += " "
-			} // end of the space check
-			// Add the sentence.
-			instNote += lab
-		} // end of the label note
-		// The cloud-only models get their own section: no versions are read for them, because nothing is downloaded.
-		cloudModels, cloudSkipped := findCloudModels(models, sel)
-		// How many are shown and how many are only counted.
-		var cloudRes []resultView
-		// The first ones of the chosen order.
-		for i, m := range cloudModels {
-			// Stop at the limit.
-			if i >= maxFindCloud {
-				// The rest are counted.
-				break
-			} // end of the limit check
-			// One more.
-			cloudRes = append(cloudRes, cloudView(m))
-		} // end of the cloud loop
-		// The ones not shown.
-		cloudMore := len(cloudModels) - len(cloudRes)
-		// Cloud-only models count as "left out" only when a size or memory class was ticked, which does not apply to them; otherwise they are shown below.
-		cloudLeft := 0
-		// A class was ticked.
-		if cloudSkipped {
-			// Say how many were left out.
-			cloudLeft = cloud
-		} // end of the class check
-		// The time the list was read, with its zone.
-		readAtText := at.Format("2006-01-02 15:04:05 MST (UTC-07:00)")
-		// Keep this search in memory, so a visit to the monitor and back shows it again.
-		keptMu.Lock()
-		kept = &findKept{sel: sel, results: results, cloudRes: cloudRes, cloudMore: cloudMore, total: len(cands), cloud: cloudLeft, noSize: noSize, readAt: readAtText, copyNote: copyNote, instNote: instNote}
-		keptMu.Unlock()
-		// Draw the results, with the time the list was read and its zone.
-		render(w, r, sel, fm, nil, true, results, cloudRes, cloudMore, len(cands), cloudLeft, noSize, "", readAtText, copyNote, instNote, http.StatusOK)
-	} // end of search
-	// reset forgets the kept search and shows the starting choices again.
-	reset := func(w http.ResponseWriter, r *http.Request) {
-		// Only the page's own form may do this.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "forbidden", http.StatusForbidden)
-			// Stop.
-			return
-		} // end of the token check
-		// Forget the kept search.
-		keptMu.Lock()
-		kept = nil
-		keptMu.Unlock()
-		// Back to the page with the starting choices; a redirect keeps a reload from sending the form again.
-		http.Redirect(w, r, "/findllm", http.StatusSeeOther)
-	} // end of reset
-	// resort sorts the kept results again for the chosen order, without reading anything from the internet.
-	resort := func(w http.ResponseWriter, r *http.Request) {
-		// Only the page's own form may do this.
-		if !tokenValid(token, r.PostFormValue("token")) {
-			// Refuse.
-			http.Error(w, "forbidden", http.StatusForbidden)
-			// Stop.
-			return
-		} // end of the token check
-		// Change the kept search under the lock.
-		keptMu.Lock()
-		// Only when there is a kept search.
-		if kept != nil {
-			// The new order: Name A to Z, Most downloaded or, by default, most recently updated first.
-			kept.sel.Sort = sortOrder(r.PostFormValue("sort"))
-			// Sort the local models, keeping the ones with a fitting version first.
-			resortViews(kept.results, kept.sel.Sort, true)
-			// Sort the cloud-only models (they have no versions to fit).
-			resortViews(kept.cloudRes, kept.sel.Sort, false)
-		} // end of the kept check
-		keptMu.Unlock()
-		// Back to the page at the Sort by choice; a redirect keeps a reload from sending the form again.
-		http.Redirect(w, r, "/findllm#sortby", http.StatusSeeOther)
-	} // end of resort
-	// Hand back all four.
-	return show, search, reset, resort
-} // end of findLLMHandlers
+			// Read the tags page.
+			tags, terr := fetchSiteTags(ctx, shown[i].Name)
+			// A failure.
+			if terr != nil {
+				// Never guess: the model is listed without versions.
+				results[i] = buildResult(shown[i], nil, terr.Error(), sel, mark)
+				// Done.
+				return
+			} // end of the failure check
+			// The model with its versions.
+			results[i] = buildResult(shown[i], tags, "", sel, mark)
+			// The model's own page may say which Ollama version it needs; when the page cannot be read, nothing is said about it.
+			if txt, perr := fetchSiteModelText(ctx, shown[i].Name); perr == nil {
+				// A sentence of the kind "requires Ollama 0.35.1 or later".
+				if need, ok := ollamaNeeded(txt); ok {
+					// Record it and judge it against the running version.
+					applyOllamaNeed(&results[i], need, runVer)
+				} // end of the sentence check
+			} // end of the page check
+		}(i) // end of the goroutine
+	} // end of the model loop
+	// Wait.
+	wg.Wait()
+	// Models with a fitting version first (the order of popularity is kept inside each group).
+	sort.SliceStable(results, func(i, j int) bool {
+		// A model that fits somewhere comes first.
+		return (results[i].FitCount > 0) && (results[j].FitCount == 0)
+	}) // end of the sort
+	// Done.
+	return results
+} // end of fillResults
+
+// searchNotes makes the note under the results: when the installed models could not be read it says so (not needed for a saved copy, which shows no versions), and a label on ollama.com that this program does not know is reported instead of ignored.
+func searchNotes(instErr error, copyNote string, models []siteModel) string {
+	// The note.
+	var instNote string
+	// The reading failed while versions are shown.
+	if instErr != nil && copyNote == "" {
+		// The reason, in plain words.
+		instNote = "The installed models could not be read just now (" + instErr.Error() + "), so installed versions are not marked."
+	} // end of the note check
+	// A label that this program does not know.
+	if lab := unknownLabelNote(models); lab != "" {
+		// Keep an earlier note and add this one.
+		if instNote != "" {
+			// A space between the two sentences.
+			instNote += " "
+		} // end of the space check
+		// Add the sentence.
+		instNote += lab
+	} // end of the label note
+	// Done.
+	return instNote
+} // end of searchNotes
+
+// cloudSection makes the cloud-only models: they get their own section, and no versions are read for them, because nothing is downloaded; it returns the ones shown, how many more match, and the count that counts as left out.
+func cloudSection(models []siteModel, sel findSelection, cloud int) ([]resultView, int, int) {
+	// The cloud-only models.
+	cloudModels, cloudSkipped := findCloudModels(models, sel)
+	// How many are shown and how many are only counted.
+	var cloudRes []resultView
+	// The first ones of the chosen order.
+	for i, m := range cloudModels {
+		// Stop at the limit.
+		if i >= maxFindCloud {
+			// The rest are counted.
+			break
+		} // end of the limit check
+		// One more.
+		cloudRes = append(cloudRes, cloudView(m))
+	} // end of the cloud loop
+	// The ones not shown.
+	cloudMore := len(cloudModels) - len(cloudRes)
+	// Cloud-only models count as "left out" only when a size or memory class was ticked, which does not apply to them; otherwise they are shown below.
+	cloudLeft := 0
+	// A class was ticked.
+	if cloudSkipped {
+		// Say how many were left out.
+		cloudLeft = cloud
+	} // end of the class check
+	// Done.
+	return cloudRes, cloudMore, cloudLeft
+} // end of cloudSection
+
+// search reads the library and shows the models.
+func (s *findSite) search(w http.ResponseWriter, r *http.Request) {
+	// Only the page's own form may start a search (it reads the internet).
+	if !s.tokenOK(w, r) {
+		// Stop.
+		return
+	} // end of the token check
+	// Read the machine again, for the notes.
+	fm := readFindMachine(r.Context(), s.local)
+	// The typed choices.
+	sel, problems := parseFindForm(r.PostFormValue)
+	// Typed wrongly: show the form again, read nothing.
+	if len(problems) > 0 {
+		// Draw with the problems.
+		s.render(w, r, findView{sel: sel, fm: fm, problems: problems, status: http.StatusBadRequest})
+		// Stop.
+		return
+	} // end of the problem check
+	// Read the list: live, or the saved copy, or the reason why there is nothing to show.
+	lib, why := readLibraryList(r.Context())
+	// Nothing to show.
+	if why != "" {
+		// Draw with the reason.
+		s.render(w, r, findView{sel: sel, fm: fm, searched: true, errText: why, status: http.StatusOK})
+		// Stop.
+		return
+	} // end of the reason check
+	// Apply the choices the list can answer.
+	cands, noSize, cloud := findCandidates(lib.models, sel)
+	// The first ones get their tags pages read.
+	shown := cands
+	// Cut the list.
+	if len(shown) > maxFindResults {
+		// Keep the first ones of the chosen order.
+		shown = shown[:maxFindResults]
+	} // end of the cut
+	// What is installed here now, so installed versions can be marked; if Ollama cannot be read, nothing is marked and the page says so.
+	inst, instErr := fetchInstalled(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// The marker for the versions (nil when the list could not be read).
+	mark := installedMarker(inst, s.store, instErr == nil)
+	// The version of the Ollama that is running, to judge the models that need a newer one.
+	runVer := checkOllama(r.Context(), s.addr.URL, defaultCheckTimeout)
+	// The models, with their versions.
+	results := fillResults(r.Context(), shown, sel, lib.copyNote, mark, runVer)
+	// The cloud-only models.
+	cloudRes, cloudMore, cloudLeft := cloudSection(lib.models, sel, cloud)
+	// Keep this search in memory, so a visit to the monitor and back shows it again; the time the list was read comes with its zone.
+	k := &findKept{sel: sel, results: results, cloudRes: cloudRes, cloudMore: cloudMore, total: len(cands), cloud: cloudLeft, noSize: noSize, readAt: lib.at.Format(findReadLayout), copyNote: lib.copyNote, instNote: searchNotes(instErr, lib.copyNote, lib.models)}
+	// Keep it.
+	s.setKept(k)
+	// Draw the results.
+	s.render(w, r, k.view(fm))
+} // end of search
+
+// reset forgets the kept search and shows the starting choices again.
+func (s *findSite) reset(w http.ResponseWriter, r *http.Request) {
+	// Only the page's own form may do this.
+	if !s.tokenOK(w, r) {
+		// Stop.
+		return
+	} // end of the token check
+	// Forget the kept search.
+	s.setKept(nil)
+	// Back to the page with the starting choices; a redirect keeps a reload from sending the form again.
+	http.Redirect(w, r, "/findllm", http.StatusSeeOther)
+} // end of reset
+
+// resort sorts the kept results again for the chosen order, without reading anything from the internet.
+func (s *findSite) resort(w http.ResponseWriter, r *http.Request) {
+	// Only the page's own form may do this.
+	if !s.tokenOK(w, r) {
+		// Stop.
+		return
+	} // end of the token check
+	// Change the kept search under the lock.
+	s.mu.Lock()
+	// Only when there is a kept search.
+	if s.kept != nil {
+		// The new order: Name A to Z, Most downloaded or, by default, most recently updated first.
+		s.kept.sel.Sort = sortOrder(r.PostFormValue("sort"))
+		// Sort the local models, keeping the ones with a fitting version first.
+		resortViews(s.kept.results, s.kept.sel.Sort, true)
+		// Sort the cloud-only models (they have no versions to fit).
+		resortViews(s.kept.cloudRes, s.kept.sel.Sort, false)
+	} // end of the kept check
+	// Release the lock.
+	s.mu.Unlock()
+	// Back to the page at the Sort by choice; a redirect keeps a reload from sending the form again.
+	http.Redirect(w, r, "/findllm#sortby", http.StatusSeeOther)
+} // end of resort
 
 // resortViews puts shown models in order again: order "name" is Name A to Z, "downloads" is most downloaded first (equal counts by name), anything else is the default, the most recently updated first (same words by name); with fitFirst a model that has a fitting version stays ahead of the others.
 func resortViews(list []resultView, order string, fitFirst bool) {

@@ -22,6 +22,8 @@
 <body>{{/* start of the visible page. */}}
 {{/* The result of the icon button, shown once. */}}
 {{if .IconNote}}<p class="muted" role="status"><strong>{{.IconNote}}</strong></p>{{end}}
+{{/* A model that Ollama unloaded early: shown until the person dismisses it, and again only for a new event. It sits outside the monitoring details, so folding them does not hide it. */}}
+{{template "earlynotice" .}}
 {{/* The first-run question: only on a system with a desktop, and only until the person has answered. */}}
 {{if .DesktopBanner}}
 <section class="panel" role="region" aria-label="{{t .Lang "main.desktop_aria"}}">
@@ -42,28 +44,112 @@
 {{/* End of the question box. */}}
 </section>
 {{end}}
-{{/* The page header. */}}
+{{/* The page header: the brand on the left, one group of controls on the right (the same layout as the other programs of the suite). */}}
 <header class="headrow">
-{{/* The title block on the left. */}}
-<div>
+{{/* The brand block on the left: the icon, the logo and the quiet line about who is behind the program. */}}
+<div class="hdrbrand">
 {{/* The icon and the main heading, side by side. */}}
 <div class="brandrow">
 {{/* The program's icon; it is decoration, so its text alternative is empty. */}}
 <img class="appicon" src="/icon.png" width="44" height="44" alt="">
 {{/* The main heading: the logo on a light plate; its text alternative is the program name, so screen readers still hear the heading. */}}
-<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="268" height="32" alt="LLMsControlDock"></span></h1>
+<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="322" height="32" alt="LLMsControlDock"></span></h1>
 {{/* End of the icon and heading. */}}
 </div>
-{{/* A quiet line under the title: who is behind the program, with a link that opens in a new window. */}}
-<p class="brandline">{{t .Lang "head.by"}} <a href="{{.HeaderURL}}" target="_blank" rel="noopener noreferrer">{{.CompanyName}}<span class="sr-only"> (opens in a new window)</span></a> &middot; {{.CompanyAILine}}</p>
+{{/* End of the brand block. */}}
+</div>
+{{/* The control group on the right: it stays together as one block and wraps as a block when the window is narrow. */}}
+<div class="hdrctl">
+{{/* The text size form: it sends the choice to the monitor, which saves it in a cookie; L is the browser's own size, M is 81 percent of it. */}}
+<form class="segform" method="post" action="/textsize">
+{{/* The page token proves the form comes from this page. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* One help bubble for the two halves; it works from the keyboard as well as the mouse. */}}
+<span class="tipbox">
+{{/* The two-part switch: the chosen half is filled. */}}
+<span class="seg" id="sizesw" role="group" aria-label="{{t .Lang "size.label"}}" aria-describedby="tipsize">
+{{/* M: Medium is saved. */}}
+<button type="submit" id="sizeM" name="size" value="medium" class="segbtn{{if eq .Size "medium"}} on{{end}}" aria-pressed="{{if eq .Size "medium"}}true{{else}}false{{end}}" aria-label="{{t .Lang "size.m_aria"}}">M</button>
+{{/* L: nothing is saved, so the page follows the browser's own text size. */}}
+<button type="submit" id="sizeL" name="size" value="large" class="segbtn{{if ne .Size "medium"}} on{{end}}" aria-pressed="{{if ne .Size "medium"}}true{{else}}false{{end}}" aria-label="{{t .Lang "size.l_aria"}}">L</button>
+{{/* End of the switch. */}}
+</span>
+{{/* The bubble says which size is in use and what a click does. */}}
+<span class="tip tip-icon" role="tooltip" id="tipsize">{{if eq .Size "medium"}}{{t .Lang "size.medium_tip"}}{{else}}{{t .Lang "size.large_tip"}}{{end}}</span>
+{{/* End of the help bubble box. */}}
+</span>
+{{/* End of the text size form. */}}
+</form>
+{{/* The language switch: one small form with a flag for each language; it sends the choice to the monitor, which saves it in a cookie. */}}
+<form class="segform" method="post" action="/language" role="group" aria-label="{{t .Lang "lang.label"}}">
+{{/* The page token proves the form comes from this page. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* The page to return to after the choice (the main page). */}}
+<input type="hidden" name="back" value="/">
+{{/* The two-part switch, here with one part for each language. */}}
+<span class="seg flags" id="langsw">
+{{/* One flag button per language; the current one is filled and marked for screen readers. */}}
+{{range langs}}
+{{/* The area that opens the help bubble. */}}
+<span class="tipbox">
+{{/* The button: the flag is decoration, the label carries the language name. */}}
+<button type="submit" name="lang" value="{{.Code}}" class="segbtn{{if eq .Code $.Lang}} on{{end}}"{{if eq .Code $.Lang}} aria-current="true"{{end}} aria-label="{{t $.Lang "lang.label"}}: {{.Name}}{{if eq .Code $.Lang}} ({{t $.Lang "lang.current"}}){{end}}" aria-describedby="tiplang-{{.Code}}">{{flag .Code}}</button>
+{{/* The bubble. */}}
+<span class="tip tip-icon" role="tooltip" id="tiplang-{{.Code}}">{{t $.Lang "lang.label"}}: {{.Name}}</span>
+{{/* End of the flag box. */}}
+</span>
+{{/* End of the flag list. */}}
+{{end}}
+{{/* End of the switch. */}}
+</span>
+{{/* End of the language form. */}}
+</form>
+{{/* The theme form: it sends the choice to the monitor, which saves it in a cookie. */}}
+<form class="segform" method="post" action="/theme">
+{{/* The page token proves the form comes from this page. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* The two-part switch: sun for light, moon for dark; the stylesheet fills the half that is in use. */}}
+<span class="seg" id="themesw">
+{{/* The sun: light theme. */}}
+<button type="submit" id="themeLight" name="theme" value="light" class="segbtn tlight" aria-label="{{t .Lang "theme.to_light"}}"><svg class="ico segico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+{{/* The moon: dark theme. */}}
+<button type="submit" id="themeDark" name="theme" value="dark" class="segbtn tdark" aria-label="{{t .Lang "theme.to_dark"}}"><svg class="ico segico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+{{/* End of the switch. */}}
+</span>
+{{/* End of the theme form. */}}
+</form>
+{{/* Help: opens the Help page of this program. */}}
+<a class="hbtn hbtn-help" id="helpbtn" href="/help">{{t .Lang "main.help"}}</a>
+{{/* About: opens the About page; the bubble gives the long name, because the button word is short. */}}
+<span class="tipbox">
+<a class="hbtn hbtn-about" id="aboutbtn" href="/about" aria-describedby="tipabout">{{t .Lang "head.about"}}</a>
+<span class="tip tip-icon" role="tooltip" id="tipabout">{{t .Lang "main.about"}}</span>
+</span>
+{{/* Close: a small form that goes to the question page; nothing is stopped yet. */}}
+<form class="segform" method="post" action="/stop">
+{{/* The page token proves the form comes from this monitor. */}}
+<input type="hidden" name="token" value="{{.Token}}">
+{{/* The area that opens the tip. */}}
+<span class="tipbox">
+{{/* The red power button: the picture is decoration, the words are for screen readers and in the bubble. */}}
+<button type="submit" id="quitbtn" class="hquit" aria-describedby="tipstop"><svg class="ico segico segico-power" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5v9.5"/><path d="M18.4 5.6a9 9 0 1 1-12.8 0"/></svg><span class="sr-only">{{t .Lang "head.stop"}}</span></button>
+<span class="tip tip-icon" role="tooltip" id="tipstop">{{t .Lang "head.stop_tip"}}</span>
+</span>
+{{/* End of the close form. */}}
+</form>
+{{/* End of the control group. */}}
+</div>
+</header>{{/* end of the header. */}}
+{{/* The source banner under the header: which Ollama is watched and how fresh the page is, then the monitor controls. */}}
+<div class="srcbanner" id="srcbanner">
+{{/* The facts on the left. */}}
+<div class="srctext">
 {{/* Show which Ollama is being watched and which setting supplied the address; a password in it is already hidden. */}}
 <p class="muted">{{t .Lang "head.watching_at"}} <code>{{.Address}}</code> {{tf .Lang "head.from_src" .AddressSource}}</p>
 {{/* Says whether the page updates by itself, and how fresh it is; the symbol and the words carry the meaning. */}}
-<p class="muted" id="watchline">{{if and (or .KeyOpen .NumbersOpen) (not .Paused)}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{if .NumbersOpen}}{{tf .Lang "head.watch.paused_numbers" .UpdatedAt}}{{else}}{{tf .Lang "head.watch.paused_key" .UpdatedAt}}{{end}}{{else if .Paused}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{tf .Lang "head.watch.paused" .UpdatedAt}}{{else}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg> {{tf .Lang "head.watch.watching" .RefreshSeconds .UpdatedAt}}{{end}}</p>
-{{/* End of the title block. */}}
+<p class="muted" id="watchline">{{if and (or .KeyOpen .NumbersOpen) (not .Paused)}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{if .NumbersOpen}}{{tf .Lang "head.watch.paused_numbers" .UpdatedAt}}{{else}}{{tf .Lang "head.watch.paused_key" .UpdatedAt}}{{end}}{{else if .Paused}}<svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg> {{tf .Lang "head.watch.paused" .UpdatedAt}}{{else}}{{tf .Lang "head.watch.watching" .RefreshSeconds .UpdatedAt}}{{end}}</p>
+{{/* End of the facts. */}}
 </div>
-{{/* The right side of the header: the monitor controls, then the theme switch. */}}
-<div class="headright">
 {{/* The monitor controls: pause or resume, refresh, and stop. */}}
 <div class="controls" role="group" aria-label="{{t .Lang "head.controls_aria"}}">
 {{/* Pause or Resume: one small form that sends the page token and the wanted action. */}}
@@ -94,98 +180,10 @@
 <a class="btn-plain ctlbtn" href="/settings" aria-describedby="tipsettings"><svg class="ico" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/></svg> {{t .Lang "head.settings"}}</a>
 <span class="tip tip-icon" role="tooltip" id="tipsettings">{{t .Lang "head.settings_tip"}}</span>
 </span>
-{{/* Stop: a small form that goes to the question page; nothing is stopped yet. */}}
-<form method="post" action="/stop">
-{{/* The page token proves the form comes from this monitor. */}}
-<input type="hidden" name="token" value="{{.Token}}">
-{{/* The area that opens the tip. */}}
-<span class="tipbox">
-<button type="submit" class="unload ctlbtn" aria-describedby="tipstop"><svg class="ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg> {{t .Lang "head.stop"}}</button>
-<span class="tip tip-icon" role="tooltip" id="tipstop">{{t .Lang "head.stop_tip"}}</span>
-</span>
-{{/* End of the stop form. */}}
-</form>
 {{/* End of the controls. */}}
 </div>
-{{/* The three switches are stacked: the language on top, then the text size, then the theme. */}}
-<div class="lookstack">
-{{/* The language switch: one small form with a flag button for each language; it sends the choice to the monitor, which saves it in a cookie. */}}
-<form class="langform" method="post" action="/language" role="group" aria-label="{{t .Lang "lang.label"}}">
-{{/* The page token proves the form comes from this page. */}}
-<input type="hidden" name="token" value="{{.Token}}">
-{{/* The page to return to after the choice (the main page). */}}
-<input type="hidden" name="back" value="/">
-{{/* One flag button per language; the current one is marked for screen readers and drawn with a ring. */}}
-{{range langs}}
-{{/* The area that opens the help bubble. */}}
-<span class="tipbox">
-{{/* The button: the flag is decoration, the label carries the language name. */}}
-<button type="submit" name="lang" value="{{.Code}}" class="flagbtn{{if eq .Code $.Lang}} flagbtn-on{{end}}"{{if eq .Code $.Lang}} aria-current="true"{{end}} aria-label="{{t $.Lang "lang.label"}}: {{.Name}}{{if eq .Code $.Lang}} ({{t $.Lang "lang.current"}}){{end}}" aria-describedby="tiplang-{{.Code}}">{{flag .Code}}</button>
-{{/* The bubble. */}}
-<span class="tip tip-icon" role="tooltip" id="tiplang-{{.Code}}">{{t $.Lang "lang.label"}}: {{.Name}}</span>
-{{/* End of the flag box. */}}
-</span>
-{{/* End of the flag list. */}}
-{{end}}
-{{/* End of the language form. */}}
-</form>
-{{/* The text size form: it sends the choice to the monitor, which saves it in a cookie; Large is the browser's own size, Medium is 81 percent of it. */}}
-<form class="themeform" method="post" action="/textsize">
-{{/* The page token proves the form comes from this page. */}}
-<input type="hidden" name="token" value="{{.Token}}">
-{{/* A small Auto button, shown only while Medium is saved, to go back to following the browser's text size. */}}
-{{if .Size}}
-{{/* Its own help bubble, which works from the keyboard as well as the mouse. */}}
-<span class="tipbox">
-{{/* The button sends the word auto, which deletes the cookie. */}}
-<button type="submit" name="size" value="auto" class="autobtn" aria-describedby="tipsizeauto" aria-label="{{t .Lang "size.auto_aria"}}">{{t .Lang "size.auto"}}</button>
-{{/* The bubble. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsizeauto">{{t .Lang "size.auto_tip"}}</span>
-{{/* End of the Auto box. */}}
-</span>
-{{/* End of the Auto button. */}}
-{{end}}
-{{/* The label and the switch share one help bubble. */}}
-<span class="tipbox">
-{{/* A short label, "Text" (not "Aa", which the key box already uses for dotted headings); the bubble explains the two sizes. */}}
-<span class="sizelabel" aria-hidden="true">{{t .Lang "size.label"}}</span>
-{{/* Medium is saved: the knob shows M on the left; a click goes back to Large. */}}
-{{if eq .Size "medium"}}
-<button type="submit" name="size" value="large" class="switch" aria-describedby="tipsize" aria-label="{{t .Lang "size.medium_aria"}}"><span class="knob knob-letter" aria-hidden="true">M</span></button>
-{{/* The bubble for Medium. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsize">{{t .Lang "size.medium_tip"}}</span>
-{{/* Large is in use: the knob shows L on the right; a click goes to Medium. */}}
-{{else}}
-<button type="submit" name="size" value="medium" class="switch switch-right" aria-describedby="tipsize" aria-label="{{t .Lang "size.large_aria"}}"><span class="knob knob-letter" aria-hidden="true">L</span></button>
-{{/* The bubble for Large. */}}
-<span class="tip tip-icon" role="tooltip" id="tipsize">{{t .Lang "size.large_tip"}}</span>
-{{/* End of the size choice. */}}
-{{end}}
-{{/* End of the label and switch box. */}}
-</span>
-{{/* End of the text size form. */}}
-</form>
-{{/* The theme form on the right: it sends the choice to the monitor, which saves it in a cookie. */}}
-<form class="themeform" method="post" action="/theme">
-{{/* The page token proves the form comes from this page. */}}
-<input type="hidden" name="token" value="{{.Token}}">
-{{/* A small Auto button, shown only after a theme was saved, to go back to following the computer's setting. */}}
-{{if .Theme}}
-{{/* The button sends the word system, which deletes the cookie. */}}
-<button type="submit" name="theme" value="system" class="autobtn" aria-label="{{t .Lang "theme.auto_aria"}}">{{t .Lang "size.auto"}}</button>
-{{/* End of the Auto button. */}}
-{{end}}
-{{/* The switch is two buttons that look like one slider; the stylesheet shows only the one that switches to the other theme. */}}
-<button type="submit" name="theme" value="dark" class="switch to-dark" aria-label="{{t .Lang "theme.to_dark"}}"><span class="knob" aria-hidden="true">☀</span></button>
-{{/* The same switch seen from the dark theme: the knob sits on the right. */}}
-<button type="submit" name="theme" value="light" class="switch to-light" aria-label="{{t .Lang "theme.to_light"}}"><span class="knob" aria-hidden="true">☾</span></button>
-{{/* End of the theme form. */}}
-</form>
-{{/* End of the stacked switches. */}}
+{{/* End of the source banner. */}}
 </div>
-{{/* End of the right side of the header. */}}
-</div>
-</header>{{/* end of the header. */}}
 {{/* The main content area. */}}
 <main>
 {{/* The twistie bar: one small form that folds or unfolds the two boxes below; the arrow is decoration, the words carry the meaning. */}}
@@ -229,6 +227,8 @@
 <h2 id="events-title"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.EventsTip.ID}}">{{.EventsTip.Title}}</span><span class="tip" role="tooltip" id="{{.EventsTip.ID}}">{{template "tip" .EventsTip}}</span></span></h2>
 {{/* What the log is and is not. */}}
 <p class="muted">{{tf .Lang "main.events_intro" .Events.Started}}{{if gt .Events.Total .Events.Shown}} {{tf .Lang "main.events_showing" .Events.Shown .Events.Total}}{{end}}</p>
+{{/* A hint for the case the log can show: a model that Ollama unloaded early. */}}
+<p class="muted">{{t .Lang "main.events_advice"}}</p>
 {{/* The lines. */}}
 {{if .Events.Rows}}
 <div class="scrollbox" tabindex="0" role="region" aria-label="{{t .Lang "main.events_aria"}}">
@@ -236,7 +236,7 @@
 <thead><tr><th scope="col">{{t .Lang "main.col_time"}}</th><th scope="col">{{t .Lang "main.col_changed"}}</th></tr></thead>
 <tbody>
 {{range .Events.Rows}}
-<tr><td>{{.Time}}</td><td><span class="symbol" aria-hidden="true">{{.Symbol}}</span> {{.Text}}</td></tr>
+<tr><td>{{.Time}}</td><td><span class="symbol" aria-hidden="true">{{.Symbol}}</span> {{.Text}}{{if .Label}} <strong>{{.Label}}</strong> {{.Reason}}{{end}}</td></tr>
 {{end}}
 </tbody>
 </table>
@@ -641,10 +641,7 @@
 <div class="brandbtns">
 {{/* The System check page: what this computer offers for Ollama. */}}
 <a class="brandbtn" href="/systemcheck">{{t .Lang "main.syscheck"}}</a>
-{{/* The Help page: swimlane diagrams of the tasks. */}}
-<a class="brandbtn" href="/help">{{t .Lang "main.help"}}</a>
-{{/* The About page of this program. */}}
-<a class="brandbtn" href="/about">{{t .Lang "main.about"}}</a>
+{{/* Help and About are now in the header. */}}
 {{/* End of the buttons. */}}
 </div>
 {{/* End of the footer bar. */}}

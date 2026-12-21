@@ -1,5 +1,10 @@
 package main
 
+import ( // import lists the packages this file uses.
+	// strings joins the translated parts.
+	"strings"
+) // end of imports
+
 // localize turns the texts the Re-test page builds in Go into the chosen language, just before the page is drawn; the English builders stay untouched.
 func (d *retestPage) localize() {
 	// The title as shown starts as the English name of the group.
@@ -10,7 +15,7 @@ func (d *retestPage) localize() {
 		return
 	} // end of the English check
 	// The group name (for example the size class) and the sentences built in Go.
-	d.TitleView, d.Counts, d.Detail = tp(d.Lang, d.Title), localizeFindSentence(d.Lang, d.Counts), localizeFindSentence(d.Lang, d.Detail)
+	d.TitleView, d.Counts, d.Detail = tp(d.Lang, d.Title), d.localCounts(), localizeFindSentence(d.Lang, d.Detail)
 	// The rows are a copy, because the list may be shared with the running job.
 	rows := make([]retestRow, len(d.Rows))
 	// Go through them.
@@ -65,3 +70,21 @@ func (d *savedPage) localize() {
 	// The short notice is a fixed phrase.
 	d.NoticeShort = tp(d.Lang, d.NoticeShort)
 } // end of localize
+
+// localCounts writes the summary sentence in the chosen language: each part is translated on its own and the parts are joined as in English.
+func (d *retestPage) localCounts() string {
+	// No parts (an old-style page): translate the whole sentence as before.
+	if len(d.CountParts) == 0 {
+		// The whole sentence.
+		return localizeFindSentence(d.Lang, d.Counts)
+	} // end of the no-parts check
+	// The translated parts.
+	out := make([]string, len(d.CountParts))
+	// Translate each.
+	for i, part := range d.CountParts {
+		// A part with its number.
+		out[i] = localizeFindSentence(d.Lang, part)
+	} // end of the part loop
+	// Joined, with a full stop.
+	return strings.Join(out, ", ") + "."
+} // end of localCounts

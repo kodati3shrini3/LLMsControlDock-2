@@ -41,7 +41,7 @@ func TestCompanyLinkIsTaggedAndLowercase(t *testing.T) {
 	} // end of the loop
 } // end of TestCompanyLinkIsTaggedAndLowercase
 
-// TestMainPageShowsTheCompany checks the header line and the footer bar, and that their links open safely in a new window.
+// TestMainPageShowsTheCompany checks the footer bar and that the header has no company line, and that their links open safely in a new window.
 func TestMainPageShowsTheCompany(t *testing.T) {
 	// Build the rig.
 	rig := newThemeRig(t)
@@ -49,8 +49,6 @@ func TestMainPageShowsTheCompany(t *testing.T) {
 	_, _, body := get(t, rig.h, http.MethodGet, "/")
 	// What must be there; the template escapes & as &amp; inside an address.
 	for _, want := range []string{
-		// The header line with the company name as a link.
-		`<p class="brandline">by <a href="https://www.termgate.com/?utm_source=llms-control-dock&amp;utm_medium=app&amp;utm_campaign=app-link&amp;utm_content=header" target="_blank" rel="noopener noreferrer">termGate Consulting`,
 		// The AI line.
 		"Private AI on your own hardware.",
 		// The footer bar.
@@ -70,6 +68,11 @@ func TestMainPageShowsTheCompany(t *testing.T) {
 			t.Errorf("main page does not contain %q", want)
 		} // end of the check
 	} // end of the loop
+	// The header no longer carries a company line.
+	if strings.Contains(body, `class="brandline"`) {
+		// Report the problem.
+		t.Error("the header still has the company line")
+	} // end of the header check
 } // end of TestMainPageShowsTheCompany
 
 // TestAboutPageShowsTheCompanyCard checks the services, the order, and the link.

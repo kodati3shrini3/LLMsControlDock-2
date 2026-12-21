@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds the page in memory.
-	"bytes"
 	// embed lets the page template be stored inside the executable (the blank name means we only need its side effect).
 	_ "embed"
 	// fmt builds the path texts of the arrows.
@@ -11,7 +10,6 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template fills the page and escapes every value.
 	"html/template"
 	// log writes the reason when the page cannot be built.
-	"log"
 	// net/http provides requests and status codes.
 	"net/http"
 	// strings splits text into lines.
@@ -54,6 +52,8 @@ type helpGuidePart struct {
 	Heading string
 	// Text is a plain paragraph under the heading.
 	Text string
+	// Command is a command to type, shown on its own line under the paragraph and never translated; empty when the part has none.
+	Command string
 	// Rows are the figures of this part; empty for a part with text only.
 	Rows []helpGuideRow
 } // end of helpGuidePart
@@ -106,6 +106,9 @@ func fillGuide(parts []helpGuidePart) []helpGuidePart {
 
 // helpPerfGuideID is the name of the reading guide; the Performance and Compare pages link to it.
 const helpPerfGuideID = "read-performance"
+
+// helpOtherComputerID is the name of the topic that explains how to reach the page from another computer over SSH.
+const helpOtherComputerID = "other-computer"
 
 // helpTopics are the topics of the Help page, in the order a person typically meets them (first start, finding and loading a model, tuning, testing, comparing, tidying up, settings, stopping, uninstalling); each one is checked against what the program really does.
 var helpTopics = []helpTopic{
@@ -312,7 +315,7 @@ var helpTopics = []helpTopic{
 	{
 		ID:    "settings",
 		Title: "Settings",
-		Intro: "Settings holds the Ollama address, the check interval, the timeout, the chart history and the access from other machines. Values marked restart are used the next time the monitor starts; the others apply at once. The desktop icon is created, updated or removed on the same page. The monitor page updates itself every 10 seconds; its Pause button stops that, the choice is remembered in this browser for a year, and Resume starts it again. The page also pauses by itself while the key to the symbols or the numbers of the charts are open.",
+		Intro: "Settings holds the Ollama address, the check interval, the timeout, the chart history and whether the check history is saved to a file. Values marked restart are used the next time the monitor starts; the others apply at once. The desktop icon is created, updated or removed on the same page. The monitor page updates itself every 10 seconds; its Pause button stops that, the choice is remembered in this browser for a year, and Resume starts it again. The page also pauses by itself while the key to the symbols or the numbers of the charts are open.",
 		Steps: []helpStep{
 			{0, "Press Settings in the monitor's top bar."},
 			{1, "Shows each setting: in use now, new value and default."},
@@ -321,6 +324,34 @@ var helpTopics = []helpTopic{
 			{1, "Saves the values in the settings folder."},
 			{1, "Applies at once what is not marked restart."},
 			{0, "Stop and start the program for settings marked restart."},
+		},
+	},
+	{
+		ID:    helpOtherComputerID,
+		Title: "Use it from another computer",
+		Intro: "LLMsControlDock opens only on the computer it runs on, because its page has no password. To use it from another computer, send the page through a secure SSH link. Your SSH login is then the password.",
+		Guide: []helpGuidePart{
+			{
+				Heading: "What you need",
+				Text:    "An SSH login to the computer that runs LLMsControlDock, and the program running there.",
+			},
+			{
+				Heading: "Step 1: open the link",
+				Text:    "On the other computer, open a terminal and run the command below. Replace <port> with the number after the colon in the address you use on the first computer, and <user> with your login name there. Leave this window open.",
+				Command: "ssh -L <port>:127.0.0.1:<port> <user>@<the-computer-that-runs-it>",
+			},
+			{
+				Heading: "Step 2: open the page",
+				Text:    "On the other computer, open http://127.0.0.1:<port> in your browser. That is the program's page, sent through the secure link.",
+			},
+			{
+				Heading: "Step 3: close it",
+				Text:    "Close the page, then press Ctrl+C in the terminal window to close the link.",
+			},
+			{
+				Heading: "Good to know",
+				Text:    "The program refuses other network addresses on purpose. Anyone who can log in with SSH can use every button of the page, so give SSH access only to people you trust.",
+			},
 		},
 	},
 	{
@@ -600,22 +631,7 @@ func helpHandler(token string) http.HandlerFunc {
 		} // end of the open loop
 		// What the template shows.
 		data := helpPage{Theme: themeFromRequest(r), Lang: lang, Token: token, Size: sizeFromRequest(r), Topics: shown}
-		// Build the page in memory first, so a template error produces a clean 500 and not a half page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("help page error: %v", err)
-			// Send a plain 500 without details.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// The page runs the monitor's own small script file, and nothing else.
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicyWithScript)
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the finished page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "help page", data, pageOptions{Policy: contentSecurityPolicyWithScript})
 	} // end of the handler
 } // end of helpHandler

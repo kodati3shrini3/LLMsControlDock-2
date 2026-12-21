@@ -62,7 +62,7 @@ func TestWatchPauseResume(t *testing.T) {
 	// By default the page updates itself every 10 seconds and offers Pause.
 	page := pageWithCookie(t, rig, nil)
 	// Look for the parts.
-	for _, w := range []string{`<meta http-equiv="refresh" content="10">`, `name="action" value="pause"`, "Watching: the page updates itself every 10 seconds", `id="tipwatch"`, `id="tiprefresh"`, `id="tipstop"`, `action="/stop"`, `href="/"`} {
+	for _, w := range []string{`<meta http-equiv="refresh" content="10">`, `name="action" value="pause"`, "The page updates itself every 10 seconds", `id="watchline">The page updates itself`, `id="tipwatch"`, `id="tiprefresh"`, `id="tipstop"`, `action="/stop"`, `href="/"`} {
 		// Look for it.
 		if !strings.Contains(page, w) {
 			// Report the gap.

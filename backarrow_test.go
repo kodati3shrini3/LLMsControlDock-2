@@ -45,7 +45,7 @@ func TestEverySubPageTemplateHasTheBackArrow(t *testing.T) {
 		// The main page and the shared bubble texts have none; every other page has exactly one.
 		want := 1
 		// The two exceptions.
-		if g := filepath.ToSlash(f); g == "web/index.html" || g == "web/tips.html" || g == "web/langbar.html" {
+		if g := filepath.ToSlash(f); g == "web/index.html" || g == "web/tips.html" || g == "web/langbar.html" || g == "web/earlynotice.html" {
 			// None.
 			want = 0
 		} // end of the exception check

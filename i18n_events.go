@@ -48,6 +48,8 @@ func localizeEvents(lang string, v eventsView) eventsView {
 	for i, r := range v.Rows {
 		// The time and the sentence; the symbol stays.
 		r.Time, r.Text = localizeEventTime(lang, r.Time), localizeFindSentence(lang, r.Text)
+		// The bold lead-in and the reason sentence, when the line has them.
+		r.Label, r.Reason = localizeFindSentence(lang, r.Label), localizeFindSentence(lang, r.Reason)
 		// Keep it.
 		rows[i] = r
 	} // end of the rows
@@ -56,6 +58,19 @@ func localizeEvents(lang string, v eventsView) eventsView {
 	// Hand it back.
 	return v
 } // end of localizeEvents
+
+// localizeNotice translates the row of the notice on a copy; nil stays nil.
+func localizeNotice(lang string, row *eventRow) *eventRow {
+	// No notice, nothing to translate.
+	if row == nil {
+		// Unchanged.
+		return nil
+	} // end of the nil check
+	// A view of one row.
+	one := localizeEvents(lang, eventsView{Rows: []eventRow{*row}})
+	// The translated copy.
+	return &one.Rows[0]
+} // end of localizeNotice
 
 // localizeCharts translates the summary and the texts read out for the charts.
 func localizeCharts(lang string, v chartsView) chartsView {

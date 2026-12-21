@@ -433,152 +433,658 @@ h2 {
   border-color: var(--muted);
 } /* end of rule */
 
-/* The header: title on the left, theme switch on the right; they wrap under each other in a narrow window. */
-.headrow {
-  /* Put the two blocks side by side. */
-  display: flex;
-  /* Let them wrap in a narrow window. */
-  flex-wrap: wrap;
-  /* Title left, theme buttons right. */
-  justify-content: space-between;
-  /* Line the blocks up at the top. */
-  align-items: flex-start;
-  /* One rem between the rows when the blocks wrap, and between the blocks side by side. */
-  gap: 1rem;
+/* The colours of the suite header (the same names and values as the other programs of the suite): navy for the main control, yellow for help, red for the close button. The light set is the default. */
+:root {
+  /* Control colour: navy. */
+  --ctl: #142c55;
+  /* Background of the header, of dialogs and of cards. */
+  --card: #ffffff;
+  /* Thin borders of the header. */
+  --line: #dfe3e8;
+  /* Section heading band. */
+  --band: #e9eff8;
+  /* Notice and banner background. */
+  --notice-bg: #f1f5fb;
+  /* Notice and banner border. */
+  --notice-line: #b7c7df;
+  /* Background of a button half that is not chosen. */
+  --seg-btn: #ffffff;
+  /* Brand navy, the same in both themes. */
+  --brand-navy: #142c55;
+  /* Brand yellow, the same in both themes. */
+  --brand-yellow: #f4b400;
+  /* Border of the yellow button. */
+  --brand-yellow-line: #c99400;
+  /* Brand red, the same in both themes. */
+  --brand-red: #c91525;
+  /* Hover colour and border of the red button. */
+  --brand-red-line: #a30f1d;
 } /* end of rule */
 
-/* The title block may shrink and wrap its text, so a longer language (German, French) does not push the controls onto a new row; below about 28rem the blocks still wrap one under the other as before. */
-.headrow > div:first-child {
-  /* Grow to fill the space, shrink when needed, and start from 28rem when deciding whether to wrap. */
-  flex: 1 1 28rem;
-  /* Allow long text inside to wrap instead of forcing the block wider. */
+/* The same colours for a chosen dark theme: the control colour is a lighter blue so it stays visible; the brand colours do not change. */
+:root[data-theme="dark"] {
+  /* Control colour: lighter blue. */
+  --ctl: #4a78c8;
+  /* Background of the header. */
+  --card: #1a212b;
+  /* Thin borders. */
+  --line: #2f3a48;
+  /* Section heading band. */
+  --band: #232d3b;
+  /* Notice and banner background. */
+  --notice-bg: #1f2a3a;
+  /* Notice and banner border. */
+  --notice-line: #34465f;
+  /* Background of a button half that is not chosen. */
+  --seg-btn: #222b37;
+} /* end of rule */
+
+/* The same colours for the computer's own dark setting when no theme was chosen. */
+@media (prefers-color-scheme: dark) {
+  /* No theme chosen. */
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    /* Control colour: lighter blue. */
+    --ctl: #4a78c8;
+    /* Background of the header. */
+    --card: #1a212b;
+    /* Thin borders. */
+    --line: #2f3a48;
+    /* Section heading band. */
+    --band: #232d3b;
+    /* Notice and banner background. */
+    --notice-bg: #1f2a3a;
+    /* Notice and banner border. */
+    --notice-line: #34465f;
+    /* Background of a button half that is not chosen. */
+    --seg-btn: #222b37;
+  } /* end of rule */
+} /* end of rule */
+
+/* The header: one row, the brand on the left and the control group on the right; the group wraps as one block when the window is narrow. It spans the full width of the window. */
+.headrow {
+  /* The brand and the control group side by side. */
+  display: flex;
+  /* The group moves under the brand in a narrow window. */
+  flex-wrap: wrap;
+  /* Brand left, controls right. */
+  align-items: center;
+  /* Space between the two blocks. */
+  gap: 0.6rem 1rem;
+  /* The card colour and a thin line under it. */
+  background: var(--card);
+  /* The line under the header. */
+  border-bottom: 1px solid var(--line);
+  /* The padding of the suite header: 12 px above and below, and the same side space as the page. */
+  padding: 12px clamp(1rem, 2.5vw, 4rem);
+  /* Reach the window edges: cancel the side padding of the page. */
+  margin: 0 calc(-1 * clamp(1rem, 2.5vw, 4rem));
+} /* end of rule */
+
+/* When the header is the first thing on the page it also reaches the top edge: cancel the top padding of the page. */
+body > .headrow:first-child {
+  /* Up to the top edge. */
+  margin-top: -1rem;
+} /* end of rule */
+
+/* The brand block: icon, logo and the quiet line, level with each other; it may shrink and wrap, so a longer language does not push the controls away. */
+.hdrbrand {
+  /* Side by side. */
+  display: flex;
+  /* Level with each other. */
+  align-items: center;
+  /* Wrap in a narrow window. */
+  flex-wrap: wrap;
+  /* Space between the parts. */
+  gap: 0.4rem 0.9rem;
+  /* Grow and shrink; start from 20 rem when deciding whether to wrap. */
+  flex: 1 1 20rem;
+  /* As high as the icon of the other programs of the suite (2.75 rem), so the header has the same height as theirs although the icon is smaller. */
+  min-height: 2.75rem;
+  /* Allow long text to wrap. */
   min-width: 0;
 } /* end of rule */
 
-/* The last line of the title block leaves no space of its own: the header's gap and the bar below decide the distance, so it is the same 1rem whether the buttons sit beside the title or below it. */
-.headrow #watchline {
-  /* No space below the line. */
-  margin-bottom: 0;
+/* The icon in the header is exactly as high as the letter l of the wordmark next to it (2 rem). */
+.hdrbrand .appicon {
+  /* The width of the icon. */
+  width: 2rem;
+  /* The height of the icon: the height of the letter l. */
+  height: 2rem;
+  /* Corners in proportion to the size. */
+  border-radius: 7px;
+  /* Two pixels at the right: with the 10 pixel gap of the brand row they make the 12 pixels that the other programs of the suite have between the icon and the wordmark. */
+  margin-right: 2px;
 } /* end of rule */
 
-/* The theme form: the Auto button (when shown) and the switch in one line. */
-.themeform {
+/* The wordmark: the picture is cropped close to the letters, so the letter l is about 88 percent of its height; 2.3 rem of picture (the height used by the other programs of the suite) make a letter l of 2 rem, the same as the icon. The width follows. */
+.hdrbrand .applogo {
+  /* The height that makes the l as high as the icon. */
+  height: 2.3rem;
+  /* The width follows the shape of the picture. */
+  width: auto;
+} /* end of rule */
+
+/* The control group: it stays together, is pushed to the right and never shrinks. */
+.hdrctl {
   /* Side by side. */
   display: flex;
-  /* Centre them vertically. */
+  /* Wrap as a block only when the window is very narrow. */
+  flex-wrap: wrap;
+  /* Level with each other. */
   align-items: center;
-  /* Space between the Auto button and the switch. */
-  gap: 0.6rem;
-  /* No extra space around the form. */
-  margin: 0;
-} /* end of rule */
-
-/* The theme switch: a small rounded slider with a knob. */
-.switch {
-  /* A box that holds the knob. */
-  display: inline-flex;
-  /* Centre the knob vertically. */
-  align-items: center;
-  /* Small: about the size of two letters. */
-  width: 2.8rem;
-  /* A low, pill-shaped height. */
-  height: 1.5rem;
-  /* A little room around the knob. */
-  padding: 0.1rem;
-  /* The border counts inside the size. */
-  box-sizing: border-box;
-  /* A solid outline, visible without colour. */
-  border: 2px solid var(--border);
-  /* Rounded ends. */
-  border-radius: 999px;
-  /* Track colour from the variables. */
-  background: var(--panel);
-  /* A hand cursor shows it can be clicked. */
-  cursor: pointer;
-} /* end of rule */
-
-/* The switch that goes to the light theme is hidden until the dark theme is showing; its knob sits on the right. */
-.switch.to-light {
-  /* Hidden by default. */
-  display: none;
-  /* Knob on the right edge. */
+  /* Space between the controls. */
+  gap: 0.5rem;
+  /* Pushed to the right edge. */
+  margin-left: auto;
+  /* Never shrinks. */
+  flex: 0 0 auto;
+  /* Never wider than the window, so the controls wrap inside it instead of running off the edge. */
+  max-width: 100%;
+  /* Right aligned when it wraps. */
   justify-content: flex-end;
 } /* end of rule */
 
-/* A chosen dark theme: hide the switch to dark, show the switch to light. */
-:root[data-theme="dark"] .switch.to-dark {
-  /* Hide it. */
-  display: none;
-} /* end of rule */
-
-/* A chosen dark theme: show the switch to light. */
-:root[data-theme="dark"] .switch.to-light {
-  /* Show it. */
-  display: inline-flex;
-} /* end of rule */
-
-/* The computer's own dark setting, when no theme was chosen with the switch. */
-@media (prefers-color-scheme: dark) {
-  /* No chosen theme: hide the switch to dark. */
-  :root:not([data-theme]) .switch.to-dark {
-    /* Hide it. */
-    display: none;
-  } /* end of rule */
-  /* No chosen theme: show the switch to light. */
-  :root:not([data-theme]) .switch.to-light {
-    /* Show it. */
-    display: inline-flex;
-  } /* end of rule */
-} /* end of rule */
-
-/* The knob: a round disc with the sun or the moon in it. */
-.knob {
-  /* Centre the symbol. */
-  display: inline-flex;
-  /* Centre it vertically. */
+/* A small form of the group: its contents side by side, no space of its own. */
+.segform {
+  /* Side by side. */
+  display: flex;
+  /* Level with each other. */
   align-items: center;
-  /* Centre it horizontally. */
-  justify-content: center;
-  /* A small disc. */
-  width: 1.1rem;
-  /* Same height as width, so it is round. */
-  height: 1.1rem;
-  /* Make it a circle. */
-  border-radius: 50%;
-  /* The disc uses the text colour... */
-  background: var(--text);
-  /* ...and the symbol uses the page colour. */
-  color: var(--bg);
-  /* A small symbol, large enough to tell the sun from the moon. */
-  font-size: 0.85rem;
-  /* No extra line height. */
-  line-height: 1;
+  /* Space between the Auto button and the switch. */
+  gap: 0.5rem;
+  /* No space around the form. */
+  margin: 0;
 } /* end of rule */
 
-/* The switch under the mouse: a stronger outline. */
-.switch:hover {
-  /* Outline in the text colour. */
-  border-color: var(--text);
+/* The two-part switch: a navy frame around two or three halves; the chosen half is filled. */
+.seg {
+  /* The halves side by side. */
+  display: inline-flex;
+  /* The halves fill the height. */
+  align-items: stretch;
+  /* The height of all controls of the header; it grows with the text size. */
+  height: 2.12rem;
+  /* The border counts inside the height. */
+  box-sizing: border-box;
+  /* The navy frame. */
+  border: 2px solid var(--ctl);
+  /* Rounded like the other controls. */
+  border-radius: 6px;
+  /* Background behind the halves. */
+  background: var(--seg-btn);
+  /* A soft lift on hover. */
+  transition: transform 0.15s, box-shadow 0.15s;
 } /* end of rule */
 
-/* The small Auto button: plain text with a dotted underline, so it stays quiet. */
-.autobtn {
-  /* Use the page font. */
+/* The tip boxes inside the switch are the halves themselves. */
+.seg > .tipbox {
+  /* Fill the height of the frame. */
+  display: flex;
+} /* end of rule */
+
+/* One half: a plain button in the page font. */
+.seg > button, .seg > .tipbox > button {
+  /* The same font as the page. */
   font: inherit;
-  /* Small text. */
-  font-size: 0.75rem;
-  /* No button box. */
-  background: none;
-  /* No border. */
+  /* A little smaller than body text. */
+  font-size: 0.9rem;
+  /* Bold, so M and L read clearly. */
+  font-weight: 700;
+  /* At least 2.6 rem wide. */
+  min-width: 2.6rem;
+  /* The border counts inside the size. */
+  box-sizing: border-box;
+  /* Fill the frame. */
+  height: 100%;
+  /* Room at the sides. */
+  padding: 0 0.5rem;
+  /* Centre what is inside. */
+  display: inline-flex;
+  /* Centre vertically. */
+  align-items: center;
+  /* Centre horizontally. */
+  justify-content: center;
+  /* Not chosen: the button background with control colour text. */
+  background: var(--seg-btn);
+  /* Control colour text. */
+  color: var(--ctl);
+  /* No border of its own; the divider is drawn below. */
   border: 0;
-  /* No padding. */
-  padding: 0;
-  /* Secondary text colour. */
-  color: var(--muted);
-  /* A dotted underline shows it can be clicked. */
-  text-decoration: underline dotted;
   /* A hand cursor. */
   cursor: pointer;
+} /* end of rule */
+
+/* A thin divider between two halves. */
+.seg > button + button, .seg > .tipbox + .tipbox > button {
+  /* The divider. */
+  border-left: 1px solid var(--ctl);
+} /* end of rule */
+
+/* Rounded outer corners of the first half. */
+.seg > button:first-child, .seg > .tipbox:first-child > button {
+  /* Match the frame. */
+  border-radius: 4px 0 0 4px;
+} /* end of rule */
+
+/* Rounded outer corners of the last half. */
+.seg > button:last-child, .seg > .tipbox:last-child > button {
+  /* Match the frame. */
+  border-radius: 0 4px 4px 0;
+} /* end of rule */
+
+/* The chosen half: filled with the control colour and white text. */
+.seg .segbtn.on {
+  /* Filled. */
+  background: var(--ctl);
+  /* White text. */
+  color: #ffffff;
+} /* end of rule */
+
+/* The theme switch: the sun is filled in the light theme, also when no theme was chosen and the computer is light. */
+:root:not([data-theme]) .seg .tlight, :root[data-theme="light"] .seg .tlight {
+  /* Filled. */
+  background: var(--ctl);
+  /* White symbol. */
+  color: #ffffff;
+} /* end of rule */
+
+/* The theme switch: the moon is filled in the dark theme. */
+:root[data-theme="dark"] .seg .tdark {
+  /* Filled. */
+  background: var(--ctl);
+  /* White symbol. */
+  color: #ffffff;
+} /* end of rule */
+
+/* The computer's own dark setting, when no theme was chosen: the moon is filled and the sun is not. */
+@media (prefers-color-scheme: dark) {
+  /* The sun is not chosen. */
+  :root:not([data-theme]) .seg .tlight {
+    /* Not filled. */
+    background: var(--seg-btn);
+    /* Control colour symbol. */
+    color: var(--ctl);
+  } /* end of rule */
+  /* The moon is chosen. */
+  :root:not([data-theme]) .seg .tdark {
+    /* Filled. */
+    background: var(--ctl);
+    /* White symbol. */
+    color: #ffffff;
+  } /* end of rule */
+} /* end of rule */
+
+/* Keyboard focus on a half: a ring inside the box, so the frame does not cut it. */
+.seg button:focus-visible {
+  /* The ring. */
+  outline: 2px solid var(--ctl);
+  /* Inside the box. */
+  outline-offset: -4px;
+} /* end of rule */
+
+/* A chosen half keeps a visible ring too: a white ring on the filled half. */
+.seg .segbtn.on:focus-visible, .seg .tlight:focus-visible, .seg .tdark:focus-visible {
+  /* White ring. */
+  outline-color: #ffffff;
+} /* end of rule */
+
+/* The line icons: they take the colour of the text. */
+.segico {
+  /* Size of the icons in the switches. */
+  width: 1.05rem;
+  /* Square. */
+  height: 1.05rem;
+  /* Drawn as lines. */
+  fill: none;
+  /* In the colour of the text. */
+  stroke: currentColor;
+  /* The line width of the suite. */
+  stroke-width: 2;
+  /* Round ends. */
+  stroke-linecap: round;
+  /* Round joins. */
+  stroke-linejoin: round;
+  /* No gap: the base rule of icons adds one. */
+  margin: 0;
+  /* Centred in the box. */
+  vertical-align: middle;
+} /* end of rule */
+
+/* The power symbol: a little larger and a little thicker. */
+.segico-power {
+  /* Size on the Close button. */
+  width: 1.15rem;
+  /* Square. */
+  height: 1.15rem;
+  /* Thicker line. */
+  stroke-width: 2.4;
+} /* end of rule */
+
+/* The flags: a 3 to 2 box with a ring in the control colour, so they stand out on any background. */
+.seg svg.flag {
+  /* Width of a flag. */
+  width: 1.6rem;
+  /* Height of a flag (3 to 2). */
+  height: 1.07rem;
+  /* No outline drawn by the pictures. */
+  stroke: none;
+  /* Softly rounded. */
+  border-radius: 3px;
+  /* The ring. */
+  box-shadow: 0 0 0 1.5px var(--ctl);
+} /* end of rule */
+
+/* The flag buttons are narrower and a little dimmed while not chosen. */
+.seg.flags .segbtn {
+  /* No minimum width. */
+  min-width: 0;
+  /* Room at the sides. */
+  padding: 0 8px;
+  /* A little dimmed. */
+  opacity: 0.8;
+} /* end of rule */
+
+/* The flag in use, and the flag under the pointer or the focus: full strength. */
+.seg.flags .segbtn.on, .seg.flags .segbtn:hover, .seg.flags .segbtn:focus-visible {
+  /* Full strength. */
+  opacity: 1;
+} /* end of rule */
+
+/* The flag in use has a white ring on its filled tile. */
+.seg.flags .segbtn.on svg.flag {
+  /* White ring. */
+  box-shadow: 0 0 0 1.5px #ffffff;
+} /* end of rule */
+
+/* Help, About and Close: the same height as the switches. */
+.hbtn {
+  /* A box that holds the words. */
+  display: inline-flex;
+  /* Centre vertically. */
+  align-items: center;
+  /* The height of all controls of the header. */
+  height: 2.12rem;
+  /* The border counts inside the height. */
+  box-sizing: border-box;
+  /* Room at the sides. */
+  padding: 0 0.9rem;
+  /* Rounded like the switches. */
+  border-radius: 6px;
+  /* The same font as the page. */
+  font: inherit;
+  /* A little smaller than body text. */
+  font-size: 0.9rem;
+  /* Bold. */
+  font-weight: 700;
+  /* A link is not underlined here. */
+  text-decoration: none;
+  /* One line. */
+  white-space: nowrap;
+  /* The anchor of the round badge. */
+  position: relative;
+  /* A soft lift and colour change on hover. */
+  transition: transform 0.15s, box-shadow 0.15s, background-color 0.15s, color 0.15s;
+} /* end of rule */
+
+/* The round badge of Help and About: a circle with one letter, made with CSS. */
+.hbtn::before {
+  /* The letter is set below. */
+  position: absolute;
+  /* Left of the words. */
+  left: 0.5rem;
+  /* Level with the words. */
+  top: 50%;
+  /* Centre it on its own height. */
+  transform: translateY(-50%);
+  /* A circle of 1.35 times the text. */
+  width: 1.35em;
+  /* Same height, so it is round. */
+  height: 1.35em;
+  /* Round. */
+  border-radius: 50%;
+  /* Centre the letter. */
+  display: flex;
+  /* Centre vertically. */
+  align-items: center;
+  /* Centre horizontally. */
+  justify-content: center;
+  /* The serif letter of the suite. */
+  font: 800 0.9em Georgia, serif;
+} /* end of rule */
+
+/* Help: yellow with a navy badge. */
+.hbtn-help {
+  /* Yellow. */
+  background: var(--brand-yellow);
+  /* Its border. */
+  border: 1px solid var(--brand-yellow-line);
+  /* Navy text. */
+  color: var(--brand-navy);
+  /* Room for the badge on the left. */
+  padding-left: 2.1rem;
+} /* end of rule */
+
+/* The question mark in the badge of Help. */
+.hbtn-help::before {
+  /* The sign. */
+  content: "?";
+  /* Navy circle. */
+  background: var(--brand-navy);
+  /* Yellow sign. */
+  color: var(--brand-yellow);
+} /* end of rule */
+
+/* About: navy with a yellow badge and a red and yellow stripe at the bottom. */
+.hbtn-about {
+  /* The stripe: the left half red, the right half yellow, on the navy. */
+  background: linear-gradient(to right, var(--brand-red) 50%, var(--brand-yellow) 50%) bottom / 100% 2px no-repeat, var(--brand-navy);
+  /* Its border: none at the bottom, so the stripe lies on the very bottom edge. */
+  border: 1px solid var(--brand-navy);
+  /* No border under the stripe. */
+  border-bottom: 0;
+  /* White text. */
+  color: #ffffff;
+  /* Room for the badge on the left. */
+  padding-left: 2.1rem;
+} /* end of rule */
+
+/* The letter i in the badge of About. */
+.hbtn-about::before {
+  /* The sign. */
+  content: "i";
+  /* Yellow circle. */
+  background: var(--brand-yellow);
+  /* Navy italic sign. */
+  color: var(--brand-navy);
+  /* Italic, as in the suite. */
+  font-style: italic;
+} /* end of rule */
+
+/* Help under the pointer or the keyboard focus: navy with white text, and the badge turns yellow. */
+.hbtn-help:hover, .hbtn-help:focus-visible {
+  /* Navy. */
+  background: var(--brand-navy);
+  /* Navy border. */
+  border-color: var(--brand-navy);
+  /* White text. */
+  color: #ffffff;
+  /* A lift of one pixel. */
+  transform: translateY(-1px);
+  /* A soft navy shadow. */
+  box-shadow: 0 4px 10px rgba(20, 44, 85, 0.35);
+} /* end of rule */
+
+/* The badge of Help turns yellow. */
+.hbtn-help:hover::before, .hbtn-help:focus-visible::before {
+  /* Yellow circle. */
+  background: var(--brand-yellow);
+  /* Navy sign. */
+  color: var(--brand-navy);
+} /* end of rule */
+
+/* About under the pointer or the keyboard focus: yellow with navy text, and the badge turns navy. */
+.hbtn-about:hover, .hbtn-about:focus-visible {
+  /* Yellow. */
+  background: var(--brand-yellow);
+  /* Yellow border. */
+  border-color: var(--brand-yellow-line);
+  /* Navy text. */
+  color: var(--brand-navy);
+  /* A lift of one pixel. */
+  transform: translateY(-1px);
+  /* A soft navy shadow. */
+  box-shadow: 0 4px 10px rgba(20, 44, 85, 0.35);
+} /* end of rule */
+
+/* The badge of About turns navy. */
+.hbtn-about:hover::before, .hbtn-about:focus-visible::before {
+  /* Navy circle. */
+  background: var(--brand-navy);
+  /* Yellow sign. */
+  color: var(--brand-yellow);
+} /* end of rule */
+
+/* The focus ring of the header buttons: 3 px, outside, in the colour of the button. */
+.hbtn:focus-visible, .hquit:focus-visible {
+  /* The ring. */
+  outline: 3px solid var(--ctl);
+  /* A gap between the ring and the button. */
+  outline-offset: 2px;
+} /* end of rule */
+
+/* A header button being pressed: down one pixel, no shadow. */
+.hbtn:active, .hquit:active, .seg:active {
+  /* Down one pixel. */
+  transform: translateY(1px);
+  /* No shadow. */
+  box-shadow: none;
+} /* end of rule */
+
+/* The switches lift a little under the pointer. */
+.seg:hover {
+  /* Up one pixel. */
+  transform: translateY(-1px);
+  /* A soft navy shadow. */
+  box-shadow: 0 4px 10px rgba(20, 44, 85, 0.35);
+} /* end of rule */
+
+/* Close: a solid red square with a white power symbol. */
+.hquit {
+  /* Centre the symbol. */
+  display: inline-flex;
+  /* Centre vertically. */
+  align-items: center;
+  /* Centre horizontally. */
+  justify-content: center;
+  /* A square of the control height. */
+  width: 2.12rem;
+  /* Square. */
+  height: 2.12rem;
+  /* The border counts inside the size. */
+  box-sizing: border-box;
+  /* No padding. */
+  padding: 0;
+  /* Red. */
+  background: var(--brand-red);
+  /* Darker border. */
+  border: 1px solid var(--brand-red-line);
+  /* White symbol. */
+  color: #ffffff;
+  /* Rounded like the switches. */
+  border-radius: 6px;
+  /* A hand cursor. */
+  cursor: pointer;
+  /* A soft lift and colour change on hover. */
+  transition: transform 0.15s, box-shadow 0.15s, background-color 0.15s;
+} /* end of rule */
+
+/* Close under the pointer or the keyboard focus: darker red, a lift and a soft red shadow. */
+.hquit:hover, .hquit:focus-visible {
+  /* Darker red. */
+  background: var(--brand-red-line);
+  /* A lift of one pixel. */
+  transform: translateY(-1px);
+  /* A soft red shadow. */
+  box-shadow: 0 4px 10px rgba(201, 21, 37, 0.35);
+} /* end of rule */
+
+/* No movement for people who asked for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  /* The header controls only change colour. */
+  .seg, .hbtn, .hquit {
+    /* No transition. */
+    transition: none;
+  } /* end of rule */
+  /* No lift either. */
+  .seg:hover, .seg:active, .hbtn:hover, .hbtn:active, .hquit:hover, .hquit:active {
+    /* Stay in place. */
+    transform: none;
+  } /* end of rule */
+} /* end of rule */
+
+/* The bubbles of the header controls open downwards, lined up with the right edge of their box. */
+.hdrctl .tip-icon, .langform-sub .tip-icon {
+  /* The top edge of the bubble sits on the bottom edge of the box. */
+  top: anchor(bottom);
+  /* No bottom edge: the top decides. */
+  bottom: auto;
+  /* No left edge: the right edge decides. */
+  left: auto;
+  /* The bubble's right edge sits on the box's right edge. */
+  right: anchor(right);
+  /* A little gap below the box. */
+  margin: 0.25rem 0 0 0;
+} /* end of rule */
+
+/* On a narrow window the bubbles span the window again. */
+@media (max-width: 40rem) {
+  /* The header bubbles. */
+  .hdrctl .tip-icon, .langform-sub .tip-icon {
+    /* Near the left edge. */
+    left: 0.5rem;
+    /* Near the right edge. */
+    right: 0.5rem;
+  } /* end of rule */
+} /* end of rule */
+
+/* The source banner under the header: where the facts on the page come from, then the monitor controls. */
+.srcbanner {
+  /* Facts left, controls right. */
+  display: flex;
+  /* Wrap in a narrow window. */
+  flex-wrap: wrap;
+  /* Level with each other. */
+  align-items: center;
+  /* Space between the blocks. */
+  justify-content: space-between;
+  /* Space between the rows. */
+  gap: 0.5rem 1rem;
+  /* Space above and below. */
+  margin: 0.75rem 0 1rem;
+  /* Room inside. */
+  padding: 0.5rem 0.75rem;
+  /* A thin border. */
+  border: 1px solid var(--notice-line);
+  /* A thick bar on the left edge, in the blue of the page. */
+  border-left: 4px solid var(--cat-accent);
+  /* Slightly rounded. */
+  border-radius: 4px;
+  /* The notice background. */
+  background: var(--notice-bg);
+} /* end of rule */
+
+/* The facts: the lines have no space of their own. */
+.srctext {
+  /* May shrink and wrap. */
+  flex: 1 1 20rem;
+  /* Allow long text to wrap. */
+  min-width: 0;
+} /* end of rule */
+
+/* The lines inside the facts. */
+.srctext p {
+  /* No space around them. */
+  margin: 0;
 } /* end of rule */
 
 /* Button colours: a red that works on each theme (contrast 6.6:1 on white in light, 7.9:1 on the dark panel in dark). */
@@ -1306,22 +1812,6 @@ button.btn-plain {
   } /* end of rule */
 } /* end of rule */
 
-/* The right side of the header: the controls and the theme switch side by side, wrapping on a narrow window. */
-.headright {
-  /* Side by side. */
-  display: flex;
-  /* Wrap when the window is narrow. */
-  flex-wrap: wrap;
-  /* Level with each other. */
-  align-items: center;
-  /* Push them to the right edge. */
-  justify-content: flex-end;
-  /* Space between them. */
-  gap: 0.5rem 1rem;
-  /* The two stacked switches are taller than the buttons and overhang them by about 0.66rem above and below; this pulls the block back so the gaps are measured from the buttons, which gives the same 1rem above and below them as between the other lines. */
-  margin-block: -0.66rem;
-} /* end of rule */
-
 /* The monitor controls in one row. */
 .controls {
   /* Side by side. */
@@ -1643,86 +2133,88 @@ a.btn-load {
   left: -1000px;
 } /* end of rule */
 
-/* Text size Medium: the whole page is 81 percent of the browser's own text size; every size in this stylesheet is in rem, so everything follows. */
-html[data-size="medium"] {
-  /* Percent of the browser's own size works in every browser and keeps the person's own browser setting as the base. */
-  font-size: 81%;
+/* Text size Medium (the default, also when the page names no size): the page is 15 pixels, the same as the other programs of the suite; every size in this stylesheet is in rem, so everything follows. */
+html:not([data-size="large"]) {
+  /* A fixed size, so both programs of the suite look the same whatever the browser's own text size is; the browser zoom still works. */
+  font-size: 15px;
 } /* end of rule */
 
-/* Icons are drawn with a size in pixels in the page; in Medium they shrink to the same 81 percent. */
-html[data-size="medium"] svg[width="10"] {
-  /* 81 percent of 10 pixels. */
-  width: 8.1px;
-  /* Same height. */
-  height: 8.1px;
+/* Text size Large: 18.6 pixels, 24 percent larger than Medium, the same as the other programs of the suite. */
+html[data-size="large"] {
+  /* A fixed size, the same as the other programs of the suite. */
+  font-size: 18.6px;
 } /* end of rule */
-/* 81 percent of 14 pixels. */
-html[data-size="medium"] svg[width="14"] {
+
+/* Icons are drawn with a size in pixels in the page (made for a 16 pixel page); they follow the page size: Medium is 15/16 of it, Large is 18.6/16. */
+/* Medium: 10 pixels scaled to the page size. */
+html:not([data-size="large"]) svg[width="10"] {
   /* Width. */
-  width: 11.34px;
+  width: 9.375px;
   /* Height. */
-  height: 11.34px;
+  height: 9.375px;
 } /* end of rule */
-/* 81 percent of 18 pixels. */
-html[data-size="medium"] svg[width="18"] {
+/* Large: 10 pixels scaled to the page size. */
+html[data-size="large"] svg[width="10"] {
   /* Width. */
-  width: 14.58px;
+  width: 11.625px;
   /* Height. */
-  height: 14.58px;
+  height: 11.625px;
 } /* end of rule */
-/* 81 percent of 20 pixels. */
-html[data-size="medium"] svg[width="20"] {
+/* Medium: 14 pixels scaled to the page size. */
+html:not([data-size="large"]) svg[width="14"] {
   /* Width. */
-  width: 16.2px;
+  width: 13.125px;
   /* Height. */
-  height: 16.2px;
+  height: 13.125px;
 } /* end of rule */
-/* 81 percent of 22 pixels. */
-html[data-size="medium"] svg[width="22"] {
+/* Large: 14 pixels scaled to the page size. */
+html[data-size="large"] svg[width="14"] {
   /* Width. */
-  width: 17.82px;
+  width: 16.275px;
   /* Height. */
-  height: 17.82px;
+  height: 16.275px;
 } /* end of rule */
-
-/* The two look switches, text size on top and theme below, lined up on the right. */
-.lookstack {
-  /* One above the other. */
-  display: flex;
-  /* In a column. */
-  flex-direction: column;
-  /* Against the right edge. */
-  align-items: flex-end;
-  /* A little air between the rows. */
-  gap: 0.45rem;
+/* Medium: 18 pixels scaled to the page size. */
+html:not([data-size="large"]) svg[width="18"] {
+  /* Width. */
+  width: 16.875px;
+  /* Height. */
+  height: 16.875px;
 } /* end of rule */
-
-/* The small "Text" label before the size switch: dotted underline says a tooltip is there. */
-.sizelabel {
-  /* Small, like the Auto label. */
-  font-size: 0.75rem;
-  /* Quiet colour. */
-  color: var(--muted);
-  /* A dotted line hints at the tooltip. */
-  border-bottom: 1px dotted var(--muted);
-  /* Shows that help is available. */
-  cursor: help;
-  /* A little room before the switch. */
-  margin-right: 0.4rem;
+/* Large: 18 pixels scaled to the page size. */
+html[data-size="large"] svg[width="18"] {
+  /* Width. */
+  width: 20.925px;
+  /* Height. */
+  height: 20.925px;
 } /* end of rule */
-
-/* A switch whose knob sits on the right (Large). */
-.switch-right {
-  /* Push the knob to the right edge. */
-  justify-content: flex-end;
+/* Medium: 20 pixels scaled to the page size. */
+html:not([data-size="large"]) svg[width="20"] {
+  /* Width. */
+  width: 18.75px;
+  /* Height. */
+  height: 18.75px;
 } /* end of rule */
-
-/* A knob that holds a letter instead of a symbol. */
-.knob-letter {
-  /* Slightly smaller and bold, so M and L read clearly. */
-  font-size: 0.7rem;
-  /* Bold letter. */
-  font-weight: 700;
+/* Large: 20 pixels scaled to the page size. */
+html[data-size="large"] svg[width="20"] {
+  /* Width. */
+  width: 23.25px;
+  /* Height. */
+  height: 23.25px;
+} /* end of rule */
+/* Medium: 22 pixels scaled to the page size. */
+html:not([data-size="large"]) svg[width="22"] {
+  /* Width. */
+  width: 20.625px;
+  /* Height. */
+  height: 20.625px;
+} /* end of rule */
+/* Large: 22 pixels scaled to the page size. */
+html[data-size="large"] svg[width="22"] {
+  /* Width. */
+  width: 25.575px;
+  /* Height. */
+  height: 25.575px;
 } /* end of rule */
 
 /* Text for screen readers only. */
@@ -1796,8 +2288,6 @@ html[data-size="medium"] svg[width="22"] {
   margin: 1.25rem 0;
   /* Air inside. */
   padding: 1rem 1.25rem;
-  /* The accent bar on the left. */
-  border-left: 6px solid var(--cat-accent);
   /* Soft band colour from the variables, so it works in light and dark. */
   background: var(--cat-bg);
   /* Text colour that is readable on the band. */
@@ -1806,49 +2296,8 @@ html[data-size="medium"] svg[width="22"] {
   font-style: italic;
   /* Slightly larger. */
   font-size: 1.05rem;
-  /* Rounded on the right only, next to the bar. */
-  border-radius: 0 0.5rem 0.5rem 0;
-} /* end of rule */
-
-/* The look switches are at the top right edge of the window, so their bubbles open downwards, lined up with the right edge of their box. */
-.lookstack .tip-icon {
-  /* The top edge of the bubble sits on the bottom edge of the box. */
-  top: anchor(bottom);
-  /* No bottom edge: the top decides. */
-  bottom: auto;
-  /* No left edge: the right edge decides. */
-  left: auto;
-  /* The bubble's right edge sits on the box's right edge. */
-  right: anchor(right);
-  /* A little gap below the box. */
-  margin: 0.25rem 0 0 0;
-} /* end of rule */
-
-/* On a narrow window the bubbles span the window again. */
-@media (max-width: 40rem) {
-  /* The look bubbles. */
-  .lookstack .tip-icon {
-    /* Near the left edge. */
-    left: 0.5rem;
-    /* Near the right edge. */
-    right: 0.5rem;
-  } /* end of rule */
-} /* end of rule */
-
-/* The quiet line under the title: who is behind the program. */
-.brandline {
-  /* Close to the title. */
-  margin: 0.2rem 0 0;
-  /* Small and quiet. */
-  font-size: 0.85rem;
-  /* Secondary colour from the variables. */
-  color: var(--muted);
-} /* end of rule */
-
-/* The company name in that line is a link: semi-bold so it can be found. */
-.brandline a {
-  /* Semi-bold. */
-  font-weight: 600;
+  /* Softly rounded on all corners; there is no bar on the left. */
+  border-radius: 0.5rem;
 } /* end of rule */
 
 /* The footer bar at the bottom of the main page. */
@@ -2625,8 +3074,6 @@ html[data-size="medium"] svg[width="22"] {
   color: var(--cat-text);
   /* A thick edge, so the box stands out without colour too. */
   border: 1px solid var(--border);
-  /* The thick left edge. */
-  border-left: 0.3rem solid var(--cat-accent);
   /* Slightly rounded corners. */
   border-radius: 0.4rem;
   /* Room inside. */
@@ -2881,24 +3328,6 @@ html[data-size="medium"] svg[width="22"] {
   border-color: color-mix(in srgb, var(--danger) 55%, var(--text));
 } /* end of rule */
 
-/* The small theme and text-size switches: a faint wash on the track (the outline already turns darker). */
-.switch:hover, .switch:focus-visible {
-  /* A faint wash of the text colour over the panel colour. */
-  background: color-mix(in srgb, var(--text) 8%, var(--panel));
-} /* end of rule */
-
-/* The small Auto buttons: a faint fill and a solid underline. */
-.autobtn:hover, .autobtn:focus-visible {
-  /* A faint wash of the text colour. */
-  background: color-mix(in srgb, var(--text) 10%, transparent);
-  /* The normal text colour instead of the quiet one. */
-  color: var(--text);
-  /* A solid underline instead of a dotted one. */
-  text-decoration-style: solid;
-  /* Slightly rounded wash. */
-  border-radius: 0.2rem;
-} /* end of rule */
-
 /* The round icon buttons in the table: a faint round wash behind the icon (their colour changes stay as they were). */
 .gear:hover, .gear:focus-visible {
   /* A faint wash of the text colour. */
@@ -3075,18 +3504,6 @@ html[data-size="medium"] svg[width="22"] {
   border-radius: 0.5rem;
 } /* end of rule */
 
-/* Every second topic is tinted with the same soft blue band as the category rows (text contrast 13.9:1 in light, 10.6:1 in dark). */
-details.helptopic:nth-of-type(even) {
-  /* The band colour from the variables, set for light and dark. */
-  background: var(--cat-bg);
-} /* end of rule */
-
-/* The open topic shows the accent bar at its left edge (the same colour as the category rows), so the long diagram's start and end are easy to see. */
-details.helptopic[open] {
-  /* The accent colour from the variables, set for light and dark. */
-  border-left-color: var(--cat-accent);
-} /* end of rule */
-
 /* The tables of places on the About page: as wide as the card, never wider; long paths break anywhere instead of pushing the page sideways. */
 .placestable {
   /* As wide as the card. */
@@ -3107,6 +3524,24 @@ details.helptopic[open] {
   width: 100%;
   /* Space under each table. */
   margin-bottom: 1rem;
+} /* end of rule */
+
+/* A command in the Help text: on its own line, in a box, easy to select (one click selects all of it). */
+.helpcmd {
+  /* A box of its own. */
+  display: block;
+  /* The panel colour, so it stands out from the page in both themes. */
+  background: var(--panel);
+  /* A thin outline in the theme's border colour. */
+  border: 1px solid var(--border);
+  /* Rounded corners like the other boxes. */
+  border-radius: 6px;
+  /* Room inside the box. */
+  padding: 0.6rem 0.8rem;
+  /* Long commands wrap instead of pushing the page wider. */
+  overflow-wrap: anywhere;
+  /* One click selects the whole command. */
+  user-select: all;
 } /* end of rule */
 
 /* The swimlane picture: as wide as the card, never wider, so the page does not scroll sideways. */
@@ -3279,48 +3714,6 @@ button.helpclose[hidden] {
   margin: 0;
 } /* end of rule */
 
-/* One flag button: no button box, just the flag with a thin ring. */
-.flagbtn {
-  /* Use the page font (for the focus ring size). */
-  font: inherit;
-  /* A box that holds the flag. */
-  display: inline-flex;
-  /* Centre the flag in it. */
-  align-items: center;
-  /* Centre horizontally. */
-  justify-content: center;
-  /* A little room around the flag, the same for every flag so none moves when another is chosen. */
-  padding: 1px;
-  /* No visible border on the flags that are not in use; the border is there but transparent, so the box keeps its size. */
-  border: 2px solid transparent;
-  /* Slightly rounded corners. */
-  border-radius: 4px;
-  /* No button colour. */
-  background: none;
-  /* A hand cursor. */
-  cursor: pointer;
-  /* The flags that are not chosen are a little dimmed. */
-  opacity: 0.7;
-} /* end of rule */
-
-/* The flag of the language in use: full strength and a clear ring. */
-.flagbtn-on {
-  /* Full colour. */
-  opacity: 1;
-  /* The only flag with a ring: in the text colour, so the language in use is the one with the border. */
-  border-color: var(--text);
-} /* end of rule */
-
-/* Hover and keyboard focus show full strength and a visible ring. */
-.flagbtn:hover, .flagbtn:focus-visible {
-  /* Full colour. */
-  opacity: 1;
-  /* A visible focus ring. */
-  outline: 2px solid var(--text);
-  /* A gap between the ring and the button. */
-  outline-offset: 2px;
-} /* end of rule */
-
 /* The flag picture itself: block so it leaves no gap under it, with a hairline so the white of the French flag shows on a white page. */
 .flag {
   /* No text gap. */
@@ -3333,16 +3726,16 @@ button.helpclose[hidden] {
 .langform-sub {
   /* Placed against the box, like the back arrow. */
   position: absolute;
-  /* Level with the back arrow (which is a little taller than a flag). */
-  top: 0.85rem;
-  /* Left of the back arrow: its width (2.4rem), its own margin (1rem) and clear air, so the flags never touch the arrow, even when the page is zoomed out. */
-  right: 4.6rem;
+  /* Centred on the back arrow: the arrow is 2.4 rem high and starts at 0.62 rem, the switch is 2.12 rem high. */
+  top: 0.76rem;
+  /* Left of the back arrow: its width (2.4rem), its own margin (1rem) and a small gap, so the switch never touches the arrow. */
+  right: 4.1rem;
 } /* end of rule */
 
 /* The About card has more room above its heading, so its arrow sits lower; the flags follow it. */
 .aboutcard .langform-sub {
   /* Lower by the same extra room as the arrow. */
-  top: calc(0.85rem + 0.75rem);
+  top: calc(0.76rem + 0.75rem);
 } /* end of rule */
 
 /* On narrow screens the flags of a sub page sit in their own row under the back arrow instead of over the logo. */
@@ -3362,4 +3755,154 @@ button.helpclose[hidden] {
 .modelsource {
   /* Space below the line. */
   margin: 0 0 0.75rem;
+} /* end of rule */
+
+/* The notice of a model that Ollama unloaded early: a panel with a thick amber bar on the left, so it stands out without relying on colour alone (the text says what happened). */
+.earlynotice {
+  /* A thick bar on the left edge. */
+  border-left: 0.5rem solid var(--icon-tag);
+} /* end of rule */
+
+/* The heading band of the suite: one look for every section heading and every page title, on every page. A soft fill, a bar in the control colour on the left only, softly rounded corners, bold text. */
+.panel > h1, .panel h2, .panelhead, .cmpgroup, summary.helpsum {
+  /* The band colour. */
+  background: var(--band);
+  /* The bar on the left edge. */
+  border-left: 2px solid var(--ctl);
+  /* Softly rounded. */
+  border-radius: 4px;
+  /* Room inside: 7 px above and below, 12 px at the sides. */
+  padding: 7px 12px;
+} /* end of rule */
+
+/* The text of a section heading: 1 rem, bold. */
+.panel h2 {
+  /* The size of the suite. */
+  font-size: 1rem;
+  /* Bold. */
+  font-weight: 700;
+  /* Space above (except for the first one) and below. */
+  margin: 1rem 0 0.5rem;
+} /* end of rule */
+
+/* The first heading of a box has no space above. */
+.panel h2:first-child {
+  /* Flush with the top. */
+  margin-top: 0;
+} /* end of rule */
+
+/* A page title is a band too, a little larger than a section heading. */
+.panel > h1 {
+  /* The size of a page title. */
+  font-size: 1.25rem;
+  /* Space below the title. */
+  margin: 0 0 0.75rem;
+  /* The band is as high as the back arrow, so the flags and the arrow sit level with it. */
+  min-height: 2.4rem;
+  /* The border counts inside the height. */
+  box-sizing: border-box;
+  /* The text sits in the middle of the band. */
+  display: flex;
+  /* Vertically centred. */
+  align-items: center;
+} /* end of rule */
+
+/* Room at the right of a page title for the flags and the back arrow, which sit on top of the band. */
+.backtop + h1 {
+  /* Clear of the flags and the back arrow. */
+  padding-right: 13.5rem;
+} /* end of rule */
+
+/* Headings that sit inside a band of their own (the title row of the model table, the group title of the comparison, the topic rows of the Help page): no second band. */
+.panelhead h2, .cmpgroup h2, .helpsum h2 {
+  /* No fill. */
+  background: none;
+  /* No bar. */
+  border: 0;
+  /* No padding. */
+  padding: 0;
+  /* No space around. */
+  margin: 0;
+  /* The size of a band text. */
+  font-size: 1rem;
+} /* end of rule */
+
+/* The company card keeps its logo and name without a band. */
+.cardhead h2 {
+  /* No fill. */
+  background: none;
+  /* No bar. */
+  border: 0;
+  /* No padding. */
+  padding: 0;
+  /* Square corners. */
+  border-radius: 0;
+} /* end of rule */
+
+/* Each topic of the Help page is a band that opens; the old alternating fill is gone. */
+.helptopic {
+  /* Space between the topics. */
+  margin: 0.4rem 0;
+  /* No padding of its own: the band and the text carry it. */
+  padding: 0;
+  /* No bar of its own: the band has it. */
+  border: 0;
+} /* end of rule */
+
+/* The group rows inside the model table (the categories and the deleted models) use the same band as every other heading: the soft fill, the bar on the left only, bold 1 rem text. */
+.grouprow th {
+  /* The band colour of the suite. */
+  background: var(--band);
+  /* The bar on the left edge, 2 px like the other bands. */
+  border-left: 2px solid var(--ctl);
+  /* No heavier line above the row. */
+  border-top: 0;
+  /* Room inside, like the other bands. */
+  padding: 7px 12px;
+  /* The normal text colour. */
+  color: var(--text);
+  /* The size of a band text. */
+  font-size: 1rem;
+  /* Bold, like the other bands. */
+  font-weight: 700;
+} /* end of rule */
+
+/* The count of models next to a group name keeps the band text colour and the normal weight. */
+.grouprow .muted {
+  /* The same colour as the group name. */
+  color: var(--text);
+  /* A lighter weight than the name. */
+  font-weight: 400;
+} /* end of rule */
+
+/* In the header the space between the icon and the wordmark is the one of the other programs of the suite: 12 pixels, made of a 10 pixel gap and 2 pixels of margin at the right of the icon. Fixed pixels, like in the other programs of the suite, so they do not change with the size M or L. */
+.hdrbrand .brandrow {
+  /* The 10 pixel gap of the brand row. */
+  gap: 10px;
+} /* end of rule */
+
+/* The plate of the wordmark in the header. */
+.hdrbrand .logoplate {
+  /* A little air above, below and at the right; none at the left, so the gap to the icon is only the 12 pixels. */
+  padding: 0.25rem 0.5rem 0.25rem 0;
+  /* The air of the plate does not add to the height of the header: the same amount is taken back above and below, so the header is as high as the one of the other programs of the suite (the wordmark's own 2.3 rem). */
+  margin: -0.25rem 0;
+} /* end of rule */
+
+/* The logo has no plate in either theme: the picture is transparent and sits directly on the header or the page; its thin light outline keeps the dark letters readable in the dark theme. */
+:root[data-theme="light"] .logoplate, :root[data-theme="dark"] .logoplate {
+  /* No plate colour: the picture shows on what is behind it. */
+  background: transparent;
+} /* end of rule */
+
+/* The note boxes with a bar (warnings, good news, early-notice) run to the end of the panel, like every band, instead of stopping at the line length of a paragraph. */
+.warn, .goodnote, .cloudnote, .earlynotice {
+  /* No limit on the width. */
+  max-width: none;
+} /* end of rule */
+
+/* The back arrow at the bottom of Find LLM and the collapse arrows of the Help topics sit at the right end of the panel, in line with the back arrow at the top, instead of at the end of the 100-character line of a paragraph. */
+.backbottom, .helpback {
+  /* No limit on the width: the arrow goes to the right edge of the content. */
+  max-width: none;
 } /* end of rule */

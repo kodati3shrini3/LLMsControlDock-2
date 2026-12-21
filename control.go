@@ -3,7 +3,6 @@ package main
 
 import ( // import lists the standard-library packages this file uses.
 	// bytes builds a page in memory before it is sent.
-	"bytes"
 	// context carries the time limit of the clean-up before stopping.
 	"context"
 	// embed lets the page template be stored inside the executable.
@@ -11,7 +10,6 @@ import ( // import lists the standard-library packages this file uses.
 	// html/template builds the page and escapes every value.
 	"html/template"
 	// log records a real failure for the person running the program.
-	"log"
 	// net/http serves the pages and sets the cookie.
 	"net/http"
 	// sort keeps the list of running work in the order it started.
@@ -252,21 +250,8 @@ func stopHandlers(token string) (http.HandlerFunc, http.HandlerFunc) {
 		data.Size = sizeFromRequest(r)
 		// The texts built in Go, in the chosen language.
 		data.localize()
-		// Build the page.
-		var buf bytes.Buffer
-		// Run the template.
-		if err := page.Execute(&buf, data); err != nil {
-			// Log the real reason.
-			log.Printf("stop page error: %v", err)
-			// Send a plain 500.
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			// Stop here.
-			return
-		} // end of the template check
-		// Tell the browser this is an HTML page.
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Send the page.
-		w.Write(buf.Bytes())
+		// Draw the page in the one shared place.
+		renderPage(w, page, "stop page", data, pageOptions{})
 	} // end of show
 	// ask is the first step: the question, with a warning about running work; it changes nothing.
 	ask := func(w http.ResponseWriter, r *http.Request) {

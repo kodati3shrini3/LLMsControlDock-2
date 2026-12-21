@@ -81,8 +81,8 @@ func libraryPath(name string) (repo, tag string, ok bool) {
 	} // end of the switch
 	// Every part, and the tag, must be made of safe characters only.
 	for _, p := range append(append([]string{}, parts...), tag) {
-		// Reject empty or odd parts.
-		if !namePart.MatchString(p) {
+		// Reject empty or odd parts, and the two parts that mean "this folder" and "the folder above" in an address.
+		if !namePart.MatchString(p) || p == "." || p == ".." {
 			// Never build an address from it.
 			return "", "", false
 		} // end of the character check
@@ -124,7 +124,7 @@ func checkLibrary(ctx context.Context, name, have string) string {
 	// Say who is asking.
 	req.Header.Set("User-Agent", "LLMsControlDock")
 	// Send it.
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := siteClient.Do(req)
 	// No answer: no internet, or the library is down.
 	if err != nil {
 		// Unknown.

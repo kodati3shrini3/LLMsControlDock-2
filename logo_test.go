@@ -32,10 +32,10 @@ func TestAppLogoIsServedAsAValidPNG(t *testing.T) {
 		// Stop the test.
 		t.Fatalf("the logo is not a valid PNG: %v", err)
 	} // end of the decode check
-	// The size the pages expect (three times the displayed size of 268 by 32, so it stays sharp).
-	if b := img.Bounds(); b.Dx() != 804 || b.Dy() != 96 {
+	// The size the pages expect (a little under four times the displayed size of 322 by 32, so it stays sharp).
+	if b := img.Bounds(); b.Dx() != 1210 || b.Dy() != 120 {
 		// Report the problem.
-		t.Errorf("logo is %dx%d, want 804x96", b.Dx(), b.Dy())
+		t.Errorf("logo is %dx%d, want 1210x120", b.Dx(), b.Dy())
 	} // end of the size check
 	// The logo must stay light on the wire.
 	if len(body) > 60*1024 {
@@ -56,7 +56,7 @@ func TestAppLogoIsTheMainHeading(t *testing.T) {
 	// The main page.
 	_, _, main := get(t, rig.h, http.MethodGet, "/")
 	// The heading is the logo on its plate, and screen readers still hear the name.
-	want := `<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="268" height="32" alt="LLMsControlDock"></span></h1>`
+	want := `<h1 class="logoh1"><span class="logoplate"><img class="applogo" src="/logo.png" width="322" height="32" alt="LLMsControlDock"></span></h1>`
 	// Look for it.
 	if !strings.Contains(main, want) {
 		// Report the problem.
@@ -95,7 +95,7 @@ func TestAppLogoSitsAboveTheHeadingOnAboutAndHelp(t *testing.T) {
 			continue
 		} // end of the status check
 		// The logo block: decoration, so its text alternative is empty.
-		logo := `<div class="pagelogo"><span class="logoplate"><img class="applogo" src="/logo.png" width="268" height="32" alt=""></span></div>`
+		logo := `<div class="pagelogo"><span class="logoplate"><img class="applogo" src="/logo.png" width="322" height="32" alt=""></span></div>`
 		// Where the logo block and the heading are.
 		i, j := strings.Index(body, logo), strings.Index(body, heading)
 		// Both must be there, the logo first.
@@ -132,3 +132,25 @@ func TestLogoPlateIsLightInBothThemes(t *testing.T) {
 		t.Errorf("the logo plate uses a theme colour, so it would turn dark in the dark theme:\n%s", rule)
 	} // end of the variable check
 } // end of TestLogoPlateIsLightInBothThemes
+
+// TestLogoHasNoPlateInEitherTheme checks the picture is transparent: in the light and in the dark theme the plate has no colour; the base rule keeps the white plate only for a page that names no theme.
+func TestLogoHasNoPlateInEitherTheme(t *testing.T) {
+	// Build the rig.
+	rig := newThemeRig(t)
+	// Fetch the stylesheet.
+	_, _, css := get(t, rig.h, http.MethodGet, "/app.css")
+	// The rule for both themes.
+	start := strings.Index(css, `:root[data-theme="light"] .logoplate, :root[data-theme="dark"] .logoplate {`)
+	// The rule must exist.
+	if start < 0 {
+		// Stop the test.
+		t.Fatalf("the plate rule for the two themes is missing")
+	} // end of the rule check
+	// Cut out the rule up to its closing brace.
+	rule := css[start : start+strings.Index(css[start:], "}")]
+	// No colour behind the picture.
+	if !strings.Contains(rule, "background: transparent;") {
+		// Report the problem.
+		t.Errorf("the plate is not transparent:\n%s", rule)
+	} // end of the colour check
+} // end of TestLogoHasNoPlateInEitherTheme

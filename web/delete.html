@@ -46,14 +46,20 @@
 </ul>
 {{/* What the monitor keeps. */}}
 <p class="muted">{{t $.Lang "delete.remember"}}</p>
+{{/* Said when the last try had a wrong word. */}}
+{{if .Mismatch}}<p class="warn" role="alert"><strong>{{t $.Lang "delete.word_mismatch"}}</strong></p>{{end}}
+{{/* The person must type the word before the Yes button works. */}}
+<p>{{tf $.Lang "delete.type_lead" (t $.Lang "delete.word")}}</p>
 {{/* The two choices side by side. */}}
 <div class="choices">
-{{/* The Yes form sends the model name and the page token to the second step. */}}
-<form method="post" action="/delete/confirm">
+{{/* The Yes form sends the model name, the typed word and the page token to the second step. */}}
+<form method="post" action="/delete/confirm" autocomplete="off">
 {{/* The page token proves the form comes from this monitor. */}}
 <input type="hidden" name="token" value="{{.Token}}">
 {{/* The model name. */}}
 <input type="hidden" name="model" value="{{.Model}}">
+{{/* The field where the person types the word. */}}
+<input type="text" name="typed" class="stopfield" aria-label="{{t $.Lang "delete.word_aria"}}" placeholder="{{t $.Lang "delete.word"}}" required maxlength="50">
 {{/* The Yes button. */}}
 <button type="submit" class="btn-solid">{{t $.Lang "delete.yes"}}</button>
 {{/* End of the Yes form. */}}

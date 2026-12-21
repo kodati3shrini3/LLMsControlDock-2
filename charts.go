@@ -42,9 +42,6 @@ const chartPad = 6
 // numbersRows is how many checks the table of numbers lists.
 const numbersRows = 20
 
-// chartGap is the longest pause between two checks that still joins them into one line; a longer pause breaks the line.
-const chartGap = 3 * sampleEvery
-
 // chartCell is one block of the state bar.
 type chartCell struct {
 	// X is the left edge in drawing units.
@@ -179,17 +176,21 @@ func spanWords(d time.Duration) string {
 	return fmt.Sprintf("%d seconds", sec)
 } // end of spanWords
 
-// buildChartsFor turns the checks of the last window into what the page draws; window is the history length and every is the time between two checks (both come from the settings).
-func buildChartsFor(samples []sample, now time.Time, background, numbersOpen bool, window, every time.Duration) chartsView {
-	// The start of the window.
-	start := now.Add(-window)
-	// The basic fields.
-	v := chartsView{WindowText: windowWords(window), EverySeconds: int(every / time.Second), Background: background, NumbersOpen: numbersOpen,
-		CellHeight: cellHeight, Width: chartWidth, Height: chartHeight, BaseY: chartHeight - chartPad,
-		StartLabel: start.Format(chartTimeLayout), MidLabel: start.Add(window / 2).Format(chartTimeLayout), EndLabel: now.Format(chartTimeLayout)}
-	// The width of one block, leaving a one-unit gap.
-	v.CellWidth = chartWidth/stateCells - 1
-	// Only the checks inside the window count.
+// chartTally is what the checks of the window add up to.
+type chartTally struct {
+	// failed is how many checks failed.
+	failed int
+	// answered is how many checks were answered.
+	answered int
+	// lastFail is the moment of the last failed check.
+	lastFail time.Time
+	// lo, hi and last are the lowest, highest and latest answer time, in milliseconds.
+	lo, hi, last int64
+} // end of chartTally
+
+// windowSamples keeps only the checks inside the window, in their order.
+func windowSamples(samples []sample, start, now time.Time) []sample {
+	// The checks inside the window.
 	var in []sample
 	// Pick them.
 	for _, s := range samples {
@@ -199,6 +200,12 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 			in = append(in, s)
 		} // end of the window check
 	} // end of the loop
+	// All of them.
+	return in
+} // end of windowSamples
+
+// classifyBlocks puts every check into its block of the state bar and adds up the numbers for the summary.
+func classifyBlocks(in []sample, start time.Time, window time.Duration) ([]string, chartTally) {
 	// The blocks start as empty.
 	classes := make([]string, stateCells)
 	// Every block is "none" until a check lands in it.
@@ -206,12 +213,8 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 		// No data.
 		classes[i] = "none"
 	} // end of the loop
-	// Counts for the summary.
-	failed, answered := 0, 0
-	// The last failure.
-	var lastFail time.Time
-	// The answer times of answered checks.
-	var lo, hi, last int64
+	// The numbers.
+	var t chartTally
 	// Walk the checks.
 	for _, s := range in {
 		// The block of this check.
@@ -226,37 +229,42 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 			// Bad.
 			classes[i] = "bad"
 			// Count it.
-			failed++
+			t.failed++
 			// Remember when.
-			lastFail = s.At
-		} else {
-			// Answered; a block that already failed stays bad.
-			if classes[i] == "none" {
-				// Ok.
-				classes[i] = "ok"
-			} // end of the empty check
-			// The lowest, highest and latest answer times.
-			if answered == 0 || s.Ms < lo {
-				// A new lowest.
-				lo = s.Ms
-			} // end of the lowest check
-			// The highest.
-			if s.Ms > hi {
-				// A new highest.
-				hi = s.Ms
-			} // end of the highest check
-			// The latest.
-			last = s.Ms
-			// One more answer.
-			answered++
-		} // end of the online check
+			t.lastFail = s.At
+			// Next check.
+			continue
+		} // end of the failure case
+		// Answered; a block that already failed stays bad.
+		if classes[i] == "none" {
+			// Ok.
+			classes[i] = "ok"
+		} // end of the empty check
+		// The lowest answer time.
+		if t.answered == 0 || s.Ms < t.lo {
+			// A new lowest.
+			t.lo = s.Ms
+		} // end of the lowest check
+		// The highest.
+		if s.Ms > t.hi {
+			// A new highest.
+			t.hi = s.Ms
+		} // end of the highest check
+		// The latest.
+		t.last = s.Ms
+		// One more answer.
+		t.answered++
 	} // end of the loop
-	// Draw the blocks.
-	okN, badN, noneN := 0, 0, 0
+	// The blocks and the numbers.
+	return classes, t
+} // end of classifyBlocks
+
+// stateBar turns the classes into the blocks of the bar and counts each kind for the text alternative.
+func stateBar(classes []string) (cells []chartCell, okN, badN, noneN int) {
 	// One block at a time.
 	for i, c := range classes {
 		// Its place.
-		v.Cells = append(v.Cells, chartCell{X: i * (chartWidth / stateCells), Class: c})
+		cells = append(cells, chartCell{X: i * (chartWidth / stateCells), Class: c})
 		// Count it for the text alternative.
 		switch c {
 		// Answered.
@@ -273,47 +281,45 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 			noneN++
 		} // end of the switch
 	} // end of the loop
-	// The text alternative of the state bar.
-	v.StateAlt = fmt.Sprintf("State of Ollama in the last %s, in %d blocks of %s: %d blocks answered, %d blocks had a failed check, %d blocks have no check yet.", v.WindowText, stateCells, spanWords(window/stateCells), okN, badN, noneN)
-	// Nothing measured yet.
-	if len(in) == 0 {
-		// Say so; the charts stay empty.
-		v.Summary = "No checks yet in the last " + v.WindowText + "."
-		// Hand it back.
-		v.AnswerAlt = "No answer times yet."
-		// Done.
-		return v
-	} // end of the empty case
-	// There is data.
-	v.HasData = true
+	// The blocks and the counts.
+	return cells, okN, badN, noneN
+} // end of stateBar
+
+// summaryWords writes the one-sentence summary of a window that holds n checks; watched is how long the first check lies back, and the second answer is true when a failure gets the warning sign.
+func summaryWords(n int, t chartTally, windowText string, watched, window time.Duration) (string, bool) {
 	// The percentage of checks that answered.
-	pct := float64(len(in)-failed) * 100 / float64(len(in))
+	pct := float64(n-t.failed) * 100 / float64(n)
 	// One decimal, or none at exactly 100.
 	pctText := strconv.FormatFloat(pct, 'f', 1, 64)
 	// All answered.
-	if failed == 0 {
+	if t.failed == 0 {
 		// No decimal.
 		pctText = "100"
 	} // end of the full-score check
 	// The summary sentence.
-	v.Summary = fmt.Sprintf("Ollama answered %s %% of %d checks in the last %s; %d failed.", pctText, len(in), v.WindowText, failed)
-	// A failure adds its moment and the warning sign.
-	if failed > 0 {
-		// The warning.
-		v.HasFailure = true
+	s := fmt.Sprintf("Ollama answered %s %% of %d checks in the last %s; %d failed.", pctText, n, windowText, t.failed)
+	// A failure adds its moment.
+	if t.failed > 0 {
 		// The moment.
-		v.Summary += " Last failure at " + lastFail.Format(chartLastFailureLayout) + "."
+		s += " Last failure at " + t.lastFail.Format(chartLastFailureLayout) + "."
 	} // end of the failure check
 	// A young monitor says how long it has been watching.
-	if watched := now.Sub(in[0].At); watched < window-time.Minute {
+	if watched < window-time.Minute {
 		// The note.
-		v.Summary += " Watching for " + watchedFor(watched) + " so far."
+		s += " Watching for " + watchedFor(watched) + " so far."
 	} // end of the young check
-	// The scale of the answer-time chart.
-	top := niceMax(hi)
+	// The sentence, and whether the warning sign is shown.
+	return s, t.failed > 0
+} // end of summaryWords
+
+// answerLines draws the answer times: the lines (broken at failures and long pauses) and the dots, on a scale from 0 to top.
+func answerLines(in []sample, start time.Time, window, every time.Duration, top int64) ([]string, []chartDot) {
+	// The lines and the dots.
+	var segments []string
+	var dots []chartDot
 	// The drawing height inside the padding.
 	usable := float64(chartHeight - 2*chartPad)
-	// The lines are broken at failures and long pauses.
+	// The line being drawn.
 	var cur []string
 	// The time of the previous answered check.
 	var prev time.Time
@@ -322,12 +328,12 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 		// A line needs two points.
 		if len(cur) >= 2 {
 			// Keep it.
-			v.Segments = append(v.Segments, strings.Join(cur, " "))
+			segments = append(segments, strings.Join(cur, " "))
 		} // end of the length check
 		// Start a new one.
 		cur = nil
 	} // end of flush
-	// Walk the checks again.
+	// Walk the checks.
 	for _, s := range in {
 		// A failure breaks the line.
 		if !s.Online {
@@ -350,34 +356,90 @@ func buildChartsFor(samples []sample, now time.Time, background, numbersOpen boo
 		// Add the point to the line and the dot to the dots.
 		cur = append(cur, px+","+py)
 		// The dot.
-		v.Dots = append(v.Dots, chartDot{X: px, Y: py})
+		dots = append(dots, chartDot{X: px, Y: py})
 		// Remember the time.
 		prev = s.At
 	} // end of the loop
 	// Close the last line.
 	flush()
+	// The lines and the dots.
+	return segments, dots
+} // end of answerLines
+
+// answerAltWords writes the text alternative of the answer-time chart.
+func answerAltWords(t chartTally, top int64, windowText string) string {
+	// No answers.
+	if t.answered == 0 {
+		// Say so.
+		return "No answer times: Ollama did not answer in the last " + windowText + "."
+	} // end of the none case
+	// The numbers.
+	return fmt.Sprintf("Answer time of Ollama's status check in the last %s, scale 0 to %d ms: lowest %d ms, highest %d ms, latest %d ms.", windowText, top, t.lo, t.hi, t.last)
+} // end of answerAltWords
+
+// numberRows lists the newest checks for the table of numbers, newest first, at most numbersRows of them.
+func numberRows(in []sample) []chartRow {
+	// The rows.
+	var rows []chartRow
+	// The newest first.
+	for i := len(in) - 1; i >= 0 && len(rows) < numbersRows; i-- {
+		// The answer text.
+		ans := "-"
+		// Only an answer has a time.
+		if in[i].Online {
+			// Write it.
+			ans = fmt.Sprintf("%d ms", in[i].Ms)
+		} // end of the answer check
+		// Add the row.
+		rows = append(rows, chartRow{Time: in[i].At.Format(chartRowLayout), Online: in[i].Online, Answer: ans})
+	} // end of the loop
+	// The rows.
+	return rows
+} // end of numberRows
+
+// buildChartsFor turns the checks of the last window into what the page draws; window is the history length and every is the time between two checks (both come from the settings).
+func buildChartsFor(samples []sample, now time.Time, background, numbersOpen bool, window, every time.Duration) chartsView {
+	// The start of the window.
+	start := now.Add(-window)
+	// The basic fields.
+	v := chartsView{WindowText: windowWords(window), EverySeconds: int(every / time.Second), Background: background, NumbersOpen: numbersOpen,
+		CellHeight: cellHeight, Width: chartWidth, Height: chartHeight, BaseY: chartHeight - chartPad,
+		StartLabel: start.Format(chartTimeLayout), MidLabel: start.Add(window / 2).Format(chartTimeLayout), EndLabel: now.Format(chartTimeLayout)}
+	// The width of one block, leaving a one-unit gap.
+	v.CellWidth = chartWidth/stateCells - 1
+	// Only the checks inside the window count.
+	in := windowSamples(samples, start, now)
+	// The blocks of the state bar and the numbers of the window.
+	classes, t := classifyBlocks(in, start, window)
+	// Draw the blocks.
+	var okN, badN, noneN int
+	// Count them too.
+	v.Cells, okN, badN, noneN = stateBar(classes)
+	// The text alternative of the state bar.
+	v.StateAlt = fmt.Sprintf("State of Ollama in the last %s, in %d blocks of %s: %d blocks answered, %d blocks had a failed check, %d blocks have no check yet.", v.WindowText, stateCells, spanWords(window/stateCells), okN, badN, noneN)
+	// Nothing measured yet.
+	if len(in) == 0 {
+		// Say so; the charts stay empty.
+		v.Summary = "No checks yet in the last " + v.WindowText + "."
+		// And the answer-time chart.
+		v.AnswerAlt = "No answer times yet."
+		// Done.
+		return v
+	} // end of the empty case
+	// There is data.
+	v.HasData = true
+	// The summary sentence and the warning sign.
+	v.Summary, v.HasFailure = summaryWords(len(in), t, v.WindowText, now.Sub(in[0].At), window)
+	// The scale of the answer-time chart.
+	top := niceMax(t.hi)
+	// The lines and the dots.
+	v.Segments, v.Dots = answerLines(in, start, window, every, top)
 	// The text alternative of the answer-time chart.
-	if answered == 0 {
-		// No answers.
-		v.AnswerAlt = "No answer times: Ollama did not answer in the last " + v.WindowText + "."
-	} else {
-		// The numbers.
-		v.AnswerAlt = fmt.Sprintf("Answer time of Ollama's status check in the last %s, scale 0 to %d ms: lowest %d ms, highest %d ms, latest %d ms.", v.WindowText, top, lo, hi, last)
-	} // end of the answers check
+	v.AnswerAlt = answerAltWords(t, top, v.WindowText)
 	// The table of numbers is built only when it is open.
 	if numbersOpen {
 		// The newest first.
-		for i := len(in) - 1; i >= 0 && len(v.Rows) < numbersRows; i-- {
-			// The answer text.
-			ans := "-"
-			// Only an answer has a time.
-			if in[i].Online {
-				// Write it.
-				ans = fmt.Sprintf("%d ms", in[i].Ms)
-			} // end of the answer check
-			// Add the row.
-			v.Rows = append(v.Rows, chartRow{Time: in[i].At.Format(chartRowLayout), Online: in[i].Online, Answer: ans})
-		} // end of the loop
+		v.Rows = numberRows(in)
 	} // end of the table
 	// Hand it back.
 	return v

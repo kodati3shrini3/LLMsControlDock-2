@@ -156,7 +156,7 @@ func TestRetestRunsEveryModelAndSaves(t *testing.T) {
 	// Wait for the end.
 	body := waitForEnd(t, rig)
 	// Both were tested.
-	if n := strings.Count(body, "Tested"); n < 2 || !strings.Contains(body, "2 tested, 0 failed, 0 skipped, 0 not started because you stopped, 0 still to do.") {
+	if n := strings.Count(body, "Tested"); n < 2 || !strings.Contains(body, "2 tested.") {
 		// Report the problem.
 		t.Errorf("the finished page is wrong: %s", body)
 	} // end of the result check
@@ -245,7 +245,7 @@ func TestRetestStopAfterThisModel(t *testing.T) {
 	// Wait for the end.
 	body := waitForEnd(t, rig)
 	// One tested, one not started.
-	if !strings.Contains(body, "1 tested, 0 failed, 0 skipped, 1 not started because you stopped, 0 still to do.") || !strings.Contains(body, "Not started (you stopped)") {
+	if !strings.Contains(body, "1 tested, 1 not started because &#34;Stop after this model&#34; button was pressed.") || !strings.Contains(body, "Not started (&#34;Stop after this model&#34; button was pressed)") {
 		// Report the problem.
 		t.Errorf("the ended page is wrong: %s", body)
 	} // end of the result check
@@ -269,7 +269,7 @@ func TestRetestOneFailureDoesNotStopTheRest(t *testing.T) {
 	// Wait for the end.
 	body := waitForEnd(t, rig)
 	// One failed, one tested.
-	if !strings.Contains(body, "1 tested, 1 failed, 0 skipped, 0 not started because you stopped, 0 still to do.") {
+	if !strings.Contains(body, "1 tested, 1 failed.") {
 		// Report the problem.
 		t.Errorf("the ended page is wrong: %s", body)
 	} // end of the result check
@@ -379,7 +379,7 @@ func TestRetestSkipsAModelLoadedMeanwhile(t *testing.T) {
 	// Wait for the end.
 	body := waitForEnd(t, rig)
 	// The second was skipped, with the reason.
-	if !strings.Contains(body, "1 tested, 0 failed, 1 skipped, 0 not started because you stopped, 0 still to do.") || !strings.Contains(body, "loaded in memory now") {
+	if !strings.Contains(body, "1 tested, 1 skipped.") || !strings.Contains(body, "loaded in memory now") {
 		// Report the problem.
 		t.Errorf("the ended page is wrong: %s", body)
 	} // end of the result check
