@@ -377,6 +377,13 @@ func addStaticRoutes(mux *http.ServeMux) {
 		// Send it.
 		w.Write(appLogo)
 	}) // end of the program logo route
+	// Route: a GET request for "/tombacat.png" sends the picture of the main page header.
+	mux.HandleFunc("GET /tombacat.png", func(w http.ResponseWriter, r *http.Request) {
+		// Tell the browser this is a PNG image.
+		w.Header().Set("Content-Type", "image/png")
+		// Send it.
+		w.Write(tombaCat)
+	}) // end of the tombaCat route
 } // end of addStaticRoutes
 
 // mainPage holds what the monitor page at "/" needs; it is built once and serves every request.

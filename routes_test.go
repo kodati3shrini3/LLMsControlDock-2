@@ -26,6 +26,8 @@ var expectedRoutes = []string{
 	"GET /sortpick.js",
 	"GET /systemcheck",
 	"GET /termgate-logo.png",
+	// The picture of the main page header.
+	"GET /tombacat.png",
 	"GET /uninstall",
 	"GET /{$}",
 	"POST /about/estimate",

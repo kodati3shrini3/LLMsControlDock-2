@@ -3906,3 +3906,25 @@ button.helpclose[hidden] {
   /* No limit on the width: the arrow goes to the right edge of the content. */
   max-width: none;
 } /* end of rule */
+
+/* The tombaCat pad on the main page: a white box, as high as the header, just left of the icon. */
+.hdrbrand .catpad {
+  /* Keeps the picture as the only content of the box. */
+  display: flex;
+  /* The same white in the light and the dark theme. */
+  background: #fff;
+  /* The same white edge on all four sides. */
+  padding: 4px;
+  /* Reach over the 12 pixel header padding above and below; the 4 pixel edge, the 10 pixel gap and -2 pixels make 12 pixels from the picture to the icon. */
+  margin: -12px -2px -12px 0;
+  /* Never squeezed in a narrow window. */
+  flex: none;
+} /* end of rule */
+
+/* The picture in the pad: header height (2.75rem row plus 2 x 12px) less the 2 x 4px white edge. */
+.hdrbrand .catimg {
+  /* Follows the text size M or L, like the header itself. */
+  height: calc(2.75rem + 16px);
+  /* The width follows the shape of the picture. */
+  width: auto;
+} /* end of rule */

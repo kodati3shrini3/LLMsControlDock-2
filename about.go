@@ -100,6 +100,11 @@ var companyLogo []byte
 //go:embed web/logo.png
 var appLogo []byte
 
+// tombaCat is the picture left of the icon on the main page (207 by 200 pixels), stored inside the executable.
+//
+//go:embed web/tombacat.png
+var tombaCat []byte
+
 // readBuildInfo reads the facts the Go tool recorded in the program; a test replaces it.
 var readBuildInfo = debug.ReadBuildInfo
 
