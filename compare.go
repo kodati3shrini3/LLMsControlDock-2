@@ -37,7 +37,9 @@ type cmpRow struct {
 	// Busy is true when the run was made on a busy machine.
 	Busy bool
 	// Model is the real model name (the first cell may carry a note), used to read the source of the model.
-	Model string
+	Model     string
+	State     modelState // Installed, deleted or older copy.
+	StateLine string     // The text under the name; empty for a normal model.
 } // end of cmpRow
 
 // howRow is one question of the "How and why" section with its answer; the numbers in brackets point to the reference list.
@@ -375,7 +377,7 @@ func buildCompare(runs []perfRun, skipped int, installed map[string]modelDetails
 		// The rows.
 		for _, m := range g.Models {
 			// One row.
-			v.Rows = append(v.Rows, cmpRow{Busy: m.Run.Busy, Cells: groupRowCells(g, m), Model: m.Run.Model})
+			v.Rows = append(v.Rows, cmpRow{Busy: m.Run.Busy, Cells: groupRowCells(g, m), Model: m.Run.Model, State: m.Run.State, StateLine: m.Run.State.line(defaultLang)})
 			// A model Ollama still has can be tested again; one that is gone cannot.
 			if _, still := installed[m.Run.Model]; known && still {
 				// Keep its real name (the shown name may carry a note).
@@ -439,6 +441,12 @@ func gatherCompare(r *http.Request, addr ollamaAddress, store *perfStore) compar
 	} // end of the loop
 	// The latest runs.
 	runs, skipped := store.latestRuns(perfPromptVersion)
+	if err == nil { // Only a list that was read can say what is gone.
+		store.observeModels(list) // Note which tested models are gone or back.
+		for i := range runs {     // Each model on the page (runs is a copy).
+			runs[i].State = store.tracker.state(runs[i], list) // Installed, deleted or older copy.
+		} // End of the loop.
+	} // End of the list check.
 	// Build the page.
 	data := buildCompare(runs, skipped, installed, err == nil)
 	// Where the figures live.

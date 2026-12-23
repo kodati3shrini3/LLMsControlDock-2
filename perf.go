@@ -88,7 +88,9 @@ type perfRun struct {
 	// Time is when the test finished, in UTC.
 	Time time.Time `json:"time"`
 	// Model is the tested model.
-	Model string `json:"model"`
+	Model  string     `json:"model"`
+	Digest string     `json:"digest,omitempty"` // Fingerprint of the tested copy, to notice a changed re-download.
+	State  modelState `json:"-"`                // Set only while drawing a comparison; never saved.
 	// Kind is generate for chat models and embedding for embedding models.
 	Kind string `json:"kind"`
 	// OllamaVersion is the version Ollama reported.

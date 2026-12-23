@@ -483,14 +483,14 @@ func TestDetailsComeFromTheTestFirstThenFromOllama(t *testing.T) {
 	// A model that Ollama no longer has is named as such (only when the list was read).
 	gone := groupRuns([]perfRun{okRun("gone:4b", 100)}, map[string]modelDetails{}, true)
 	// The name.
-	if !strings.HasSuffix(gone[0].Models[0].Name, "(no longer installed)") {
+	if !gone[0].Models[0].Run.State.Gone {
 		// Report it.
 		t.Errorf("name %q", gone[0].Models[0].Name)
 	} // end of the name check
 	// And not when the list could not be read.
 	unread := groupRuns([]perfRun{okRun("gone:4b", 100)}, nil, false)
 	// The name.
-	if strings.Contains(unread[0].Models[0].Name, "no longer") {
+	if unread[0].Models[0].Run.State.Gone {
 		// Report it.
 		t.Errorf("name %q", unread[0].Models[0].Name)
 	} // end of the second name check

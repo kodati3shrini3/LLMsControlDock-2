@@ -2,6 +2,7 @@
 package main
 
 import ( // import lists the standard-library packages this file uses.
+	"net/http" // The request carries the language and can cancel the question to Ollama.
 	// fmt builds the speed text.
 	"fmt"
 	// path/filepath joins the history folder and the file name.
@@ -25,7 +26,9 @@ type perfSummary struct {
 	// Speed is the newest test's speed in words.
 	Speed string
 	// This is true for the model whose page the person came from.
-	This bool
+	This      bool
+	Gone      bool   // The model is not installed now.
+	StateLine string // The text under the name; empty for a normal model.
 } // end of perfSummary
 
 // perfTimeText shows a test time in the computer's own time zone, with the year and the zone name.
@@ -116,6 +119,27 @@ func (s *perfStore) summaries(only, this string) []perfSummary {
 	// Hand back.
 	return out
 } // end of summaries
+
+// markSummaries adds the deleted or older-copy marking to the "what you lose" table; if Ollama cannot be asked, nothing is marked.
+func (s *perfSite) markSummaries(r *http.Request, lines []perfSummary) []perfSummary {
+	if s.addr.URL == nil { // No address to ask.
+		return lines // Leave unmarked.
+	} // End of the address check.
+	list, err := fetchInstalled(r.Context(), s.addr.URL, defaultCheckTimeout) // What Ollama has now.
+	if err != nil {                                                           // The list cannot be read.
+		return lines // Leave unmarked.
+	} // End of the read check.
+	s.store.observeModels(list)         // Note which models are gone or back.
+	latest := map[string]perfRun{}      // The newest run of each model.
+	for _, run := range s.store.all() { // Oldest first.
+		latest[run.Model] = run // Later runs replace earlier ones.
+	} // End of the loop.
+	for i := range lines { // Each table line.
+		st := s.store.tracker.state(latest[lines[i].Model], list)                // How the model stands.
+		lines[i].Gone, lines[i].StateLine = st.Gone, st.line(langFromRequest(r)) // Mark it.
+	} // End of the loop.
+	return lines // Marked lines.
+} // end of markSummaries
 
 // all returns a copy of every saved run, oldest first.
 func (s *perfStore) all() []perfRun {

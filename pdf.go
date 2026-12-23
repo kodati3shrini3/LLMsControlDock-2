@@ -338,6 +338,15 @@ func (d *pdfDoc) line(s string, size float64, bold bool, indent float64) {
 	fmt.Fprintf(d.pages[len(d.pages)-1], "BT /%s %.1f Tf %.2f %.2f Td (%s) Tj ET\n", font, size, pdfMargin+indent, d.y, pdfEscape(s))
 } // end of line
 
+// struck writes a wrapped paragraph with a line through each of its lines, for a deleted model name.
+func (d *pdfDoc) struck(s string, size float64, bold bool, indent float64) {
+	for _, l := range pdfWrap(s, size, bold, pdfPageW-2*pdfMargin-indent) { // Each wrapped line.
+		d.line(l, size, bold, indent)                                                                                 // Write the words.
+		x, y := pdfMargin+indent, d.y+size*0.3                                                                        // Start of the line, at the middle of the letters.
+		fmt.Fprintf(d.pages[len(d.pages)-1], "0.8 w %.2f %.2f m %.2f %.2f l S\n", x, y, x+pdfWidth(l, size, bold), y) // Draw the stroke.
+	} // End of the line loop.
+} // End of struck.
+
 // text writes a paragraph, wrapped to the page width.
 func (d *pdfDoc) text(s string, size float64, bold bool, indent float64) {
 	// The width available.

@@ -272,7 +272,7 @@ var helpTopics = []helpTopic{
 	{
 		ID:    "compare-models",
 		Title: "Compare tested models, and re-test",
-		Intro: "Compare lists the models that already went through a performance test, in groups, with the reason for each group and how to read the figures. A re-test adds new results for a group and keeps the old ones. A loaded model is left alone, because it may be in use.",
+		Intro: "Compare lists the models that already went through a performance test, in groups, with the reason for each group and how to read the figures. A re-test adds new results for a group and keeps the old ones. A loaded model is left alone, because it may be in use. A deleted model stays in the list with its name struck through and is not ranked; after you install it again, the name is shown as usual, or marked older copy, re-test, if its contents changed.",
 		Steps: []helpStep{
 			{0, "Press Compare tested models on the monitor."},
 			{1, "Groups the tested models and shows their figures."},

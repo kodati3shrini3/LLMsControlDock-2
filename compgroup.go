@@ -311,7 +311,7 @@ func groupRuns(runs []perfRun, installed map[string]modelDetails, known bool) []
 			// Is it still there?
 			if _, ok := installed[r.Model]; !ok {
 				// Note it.
-				m.Name += " (no longer installed)"
+				m.Run.State.Gone = true // Mark it; the text is added under the name, not inside it.
 			} // end of the installed check
 		} // end of the known check
 		// The size used for the listing order: the reported size when it can be read.
@@ -445,6 +445,9 @@ func buildGroup(key int, models []cmpModel) cmpGroup {
 	// Collect them.
 	for _, m := range models {
 		// The precision.
+		if m.Run.State.Gone || m.Run.State.Older { // A deleted or older copy must not set the standard for the others.
+			continue // Leave it out of the reference figures.
+		} // End of the state check.
 		bits = append(bits, int64(m.Bits))
 		// The context length.
 		ctx = append(ctx, m.Run.ContextLength)
@@ -476,6 +479,11 @@ func buildGroup(key int, models []cmpModel) cmpGroup {
 		m := &models[i]
 		// The conditions.
 		m.Reasons = reasonsFor(*m, key == -2, refBits, refLabel, refCtx, refVer, newest)
+		if m.Run.State.Gone { // Deleted models are shown but never ranked.
+			m.Reasons = []string{"the model is deleted"} // The only reason that matters.
+		} else if m.Run.State.Older { // The installed copy differs from the tested one.
+			m.Reasons = []string{"older copy, re-test"} // Ask for a new test.
+		} // End of the state check.
 	} // end of the loop
 	// The models without a flag can be ranked.
 	var fair []int

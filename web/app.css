@@ -161,6 +161,12 @@ h2 {
   color: var(--muted);
 } /* end of rule */
 
+/* The deleted or older-copy note under a model name: plain, so the name stands out. */
+.statenote {
+  /* Normal weight, even inside a bold row heading. */
+  font-weight: normal;
+} /* end of rule */
+
 /* A boxed area with a visible outline, so it is clear without colour. */
 .panel {
   /* Panel background from the variables. */

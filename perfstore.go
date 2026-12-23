@@ -35,6 +35,7 @@ type historyFile struct {
 
 // perfStore keeps the saved test runs: in memory always, and in a file when the file can be used.
 type perfStore struct {
+	tracker *modelTracker // Knows which tested models were deleted; nil means no dates are known.
 	// mu protects everything below.
 	mu sync.Mutex
 	// path is the file; empty means memory only.
@@ -369,3 +370,12 @@ func (s *perfStore) clear() error {
 	// Save.
 	return s.writeLocked()
 } // end of clear
+
+// observeModels lets the tracker note which tested models are gone or back.
+func (s *perfStore) observeModels(installed []installedModel) {
+	var names []string          // The names that have a saved test.
+	for _, r := range s.all() { // Every saved run.
+		names = append(names, r.Model) // Its model (repeats do no harm).
+	} // End of the loop.
+	s.tracker.observe(installed, names) // Note what changed.
+} // End of observeModels.

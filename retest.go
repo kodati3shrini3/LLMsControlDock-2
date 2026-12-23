@@ -57,6 +57,7 @@ type retestRow struct {
 	Note string
 	// Embedding is true for an embedding model (kept for the job).
 	Embedding bool
+	Digest    string // The fingerprint of the installed copy that will be tested.
 	// Details are what Ollama reports about the model (kept for the job).
 	Details modelDetails
 } // end of retestRow
@@ -165,6 +166,7 @@ func retestRows(names []string, installed []installedModel, loaded []loadedModel
 		} // end of the embedding check
 		// Keep what Ollama reports for the test.
 		row.Details = m.Details
+		row.Digest = m.Digest // Kept so the saved test names the tested copy.
 		// What the last test says.
 		if last, ok := latestRunOf(store, name, kind); ok {
 			// Its time.
@@ -770,6 +772,7 @@ func testOne(ctx context.Context, addr ollamaAddress, store *perfStore, job *ret
 		return
 	} // end of the failure check
 	// Save the numbers; a save problem is reported on the row.
+	res.Digest = row.Digest // Save which copy of the model was tested.
 	if saveErr := store.add(res); saveErr != nil {
 		// Say so.
 		job.setState(i, "done", "tested, but the result could not be saved: "+saveErr.Error())

@@ -515,7 +515,8 @@ type perfTarget struct {
 	// embedding is true when the model is tested by embedding.
 	embedding bool
 	// info is what Ollama says about the model.
-	info modelDetails
+	info   modelDetails
+	digest string // The fingerprint of the installed copy that is tested.
 } // end of perfTarget
 
 // judgeModel decides from what Ollama has now whether an installed model can be tested; ok is false when page is the answer to show instead.
@@ -530,11 +531,11 @@ func judgeModel(name string, m installedModel, loaded []loadedModel) (t perfTarg
 	// Embedding models are tested by embedding.
 	case categoryEmbedding:
 		// An embedding test.
-		return perfTarget{name: name, embedding: true, info: m.Details}, perfPage{}, true
+		return perfTarget{name: name, embedding: true, info: m.Details, digest: m.Digest}, perfPage{}, true
 	// Models that write text.
 	case categoryText, categoryMultimodal:
 		// A generate test.
-		return perfTarget{name: name, info: m.Details}, perfPage{}, true
+		return perfTarget{name: name, info: m.Details, digest: m.Digest}, perfPage{}, true
 	} // end of the switch
 	// Anything else cannot be tested.
 	return perfTarget{}, perfPage{Kind: "unsupported", Model: name}, false
@@ -670,6 +671,7 @@ func (s *perfSite) measure(w http.ResponseWriter, r *http.Request, t perfTarget)
 	// The previous run of the same model, kind and prompt, found before this one is added.
 	prev := previousRun(s.store.forModel(t.name, res.Kind), res)
 	// Save the numbers.
+	res.Digest = t.digest // Save which copy of the model was tested.
 	saveErr := s.store.add(res)
 	// The page.
 	p := perfPage{Kind: "result", Model: t.name, Embedding: t.embedding, Groups: buildGroups(res, prev, s.tips), BusyReason: res.BusyReason, LeftLoaded: res.LeftLoaded}
@@ -725,7 +727,7 @@ func (s *perfSite) clearAsk(w http.ResponseWriter, r *http.Request) {
 	// Whether a safety copy can be kept.
 	plan, bad := removalPlan(s.hist)
 	// Show the question with its consequences.
-	s.show(w, r, http.StatusOK, perfPage{Kind: "clearask", Model: name, HistoryCount: s.store.count(), Summaries: s.store.summaries("", name), CompareNow: s.store.testedModels(), RemoveCount: s.store.countModel(name), CopyPlan: plan, CopyPlanBad: bad})
+	s.show(w, r, http.StatusOK, perfPage{Kind: "clearask", Model: name, HistoryCount: s.store.count(), Summaries: s.markSummaries(r, s.store.summaries("", name)), CompareNow: s.store.testedModels(), RemoveCount: s.store.countModel(name), CopyPlan: plan, CopyPlanBad: bad})
 } // end of clearAsk
 
 // clearDo is the second step: it keeps a copy, then removes every saved run.
@@ -773,7 +775,7 @@ func (s *perfSite) clearOneAsk(w http.ResponseWriter, r *http.Request) {
 	// Whether a safety copy can be kept.
 	plan, bad := removalPlan(s.hist)
 	// Show the question with its consequences.
-	s.show(w, r, http.StatusOK, perfPage{Kind: "clearoneask", Model: name, RemoveCount: n, OtherCount: s.store.count() - n, Summaries: s.store.summaries(name, name), InCompare: s.store.inCompare(name), CopyPlan: plan, CopyPlanBad: bad})
+	s.show(w, r, http.StatusOK, perfPage{Kind: "clearoneask", Model: name, RemoveCount: n, OtherCount: s.store.count() - n, Summaries: s.markSummaries(r, s.store.summaries(name, name)), InCompare: s.store.inCompare(name), CopyPlan: plan, CopyPlanBad: bad})
 } // end of clearOneAsk
 
 // clearOneDo is the second step: it keeps a copy, then removes the results of this model only.

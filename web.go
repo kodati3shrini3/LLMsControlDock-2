@@ -181,6 +181,7 @@ func openAppStores() appStores {
 	deleted := openDeletedStore(deletedPathFor(histPath))
 	// The folder for the snapshots of deleted models' parameters ("history" next to the program, kept out of GitHub by .gitignore).
 	histDir, histDirNote := defaultHistoryDir()
+	perf.tracker = newModelTracker(deleted) // Lets the comparison show when a tested model was deleted.
 	// The three stores.
 	return appStores{perf: perf, deleted: deleted, history: &historyStore{dir: histDir, note: histDirNote}}
 } // end of openAppStores
@@ -553,6 +554,7 @@ func (p *mainPage) modelLists(r *http.Request, res checkResult, timeout time.Dur
 			data.Table = buildTableView(installed, loaded)
 			// Dense or MoE for each installed model, asked of the local Ollama only.
 			addTableTypes(&data.Table, localTypes(r.Context(), p.addr.URL, timeout, installed))
+			p.st.perf.observeModels(installed) // Notice models that are gone or back.
 			// Add the greyed rows of deleted models that are still gone.
 			data.Table.Deleted = deletedRows(p.st.deleted.list(), installed, p.st.perf.lastFacts)
 			// The table can be drawn now.
