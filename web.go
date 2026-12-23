@@ -551,6 +551,8 @@ func (p *mainPage) modelLists(r *http.Request, res checkResult, timeout time.Dur
 		} else { // the other case
 			// Build the table and switch it on.
 			data.Table = buildTableView(installed, loaded)
+			// Dense or MoE for each installed model, asked of the local Ollama only.
+			addTableTypes(&data.Table, localTypes(r.Context(), p.addr.URL, timeout, installed))
 			// Add the greyed rows of deleted models that are still gone.
 			data.Table.Deleted = deletedRows(p.st.deleted.list(), installed, p.st.perf.lastFacts)
 			// The table can be drawn now.

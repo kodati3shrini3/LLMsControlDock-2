@@ -112,16 +112,23 @@ type deleteRun struct {
 func runDelete(ctx context.Context, base *url.URL, m installedModel, store *deletedStore, hist *historyStore, at time.Time) deleteRun {
 	// The result, filled step by step.
 	var res deleteRun
+	// Dense or mixture of experts, read before the model is gone; empty when Ollama does not tell.
+	kind := ""
 	// Keep the model's inference parameters first, because after the deletion they are gone; a failure is reported, not hidden, and does not block the deletion the person has already confirmed.
 	if info, status, err := fetchShow(ctx, base, m.Name, defaultCheckTimeout); err != nil || status != httpOK {
 		// Say that nothing was kept because Ollama did not tell.
 		res.SnapUnreadable = true
-	} else if f, err := hist.save(snapshotFrom(m, info, at)); err != nil { // the other case
-		// Say why nothing was kept.
-		res.SnapErr = err.Error()
-	} else { // the saved case
-		// Remember the file name.
-		res.SnapFile = f
+	} else { // the answered case
+		// The type, from the same facts.
+		kind = typeFromInfo(info.ModelInfo, m.Details.Format)
+		// Save the snapshot.
+		if f, err := hist.save(snapshotFrom(m, info, at)); err != nil {
+			// Say why nothing was kept.
+			res.SnapErr = err.Error()
+		} else { // the saved case
+			// Remember the file name.
+			res.SnapFile = f
+		} // end of the save check
 	} // end of the snapshot
 	// Ask Ollama to delete it.
 	if err := deleteModel(ctx, base, m.Name, deleteTimeout); err != nil {
@@ -147,7 +154,7 @@ func runDelete(ctx context.Context, base *url.URL, m installedModel, store *dele
 		return res
 	} // end of the still-listed case
 	// Remember it, so the table can show it greyed out and Restore can offer it again; a failure does not undo the deletion, it only means the ghost row will be missing.
-	res.RememberErr = store.add(deletedModel{Name: m.Name, Digest: m.Digest, Size: m.Size, DeletedAt: at, ParameterSize: m.Details.ParameterSize, ContextLength: m.Details.ContextLength, Capabilities: m.Capabilities})
+	res.RememberErr = store.add(deletedModel{Type: kind, Name: m.Name, Digest: m.Digest, Size: m.Size, DeletedAt: at, ParameterSize: m.Details.ParameterSize, ContextLength: m.Details.ContextLength, Capabilities: m.Capabilities})
 	// Deleted.
 	res.Outcome = outcomeOK
 	// Hand back everything.

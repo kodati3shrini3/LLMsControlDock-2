@@ -719,5 +719,11 @@
  "src.note": "(read from the model name; a model made on this computer looks the same)",
  "find.by_name": "Search by name",
  "find.by_name_label": "Type a model name, then press Enter",
- "find.by_name_hint": "Example: qwen, mistral. Leave empty to use the ticks below."
+ "find.by_name_hint": "Example: qwen, mistral. Leave empty to use the ticks below.",
+ "find.type_dense": "Dense",
+ "find.type_unknown": "Not known",
+ "find.type_skipped": "%v more sizes not checked",
+ "find.col_type": "Type",
+ "find.type_note": "Dense or MoE (mixture of experts) is read from the model file details on ollama.com. Not known means it could not be read.",
+ "main.type_unknown": "Type not known"
 }

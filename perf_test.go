@@ -1050,6 +1050,11 @@ func TestMainPagePerformanceIcon(t *testing.T) {
 		// Cut the tags off.
 		cell = cell[:i]
 	} // end of the tags cut
+	// The Dense or MoE label also follows the name; cut it off for the same reason.
+	if i := strings.Index(cell, `<span class="type`); i >= 0 {
+		// Cut it off.
+		cell = cell[:i]
+	} // end of the label cut
 	// Everything must be in the cell, and the name must come last.
 	for _, want := range []string{`action="/performance"`, `aria-label="Performance of embed:1b"`, `id="tipperf-embed:1b"`, "Performance: see how fast this model runs on this machine", `<svg class="ico"`} {
 		// Look for it.

@@ -116,6 +116,8 @@
 {{/* The update ages are copied from ollama.com, which gives only words, no exact date. */}}
 {{if .AgeNote}}<p class="muted"><small>{{t $.Lang "find.age_note"}}</small></p>{{end}}
 {{if .UpdatedNote}}<p class="muted"><small>{{.UpdatedNote}}</small></p>{{end}}
+{{/* Where dense and MoE come from. */}}
+{{if .Results}}<p class="muted"><small>{{t $.Lang "find.type_note"}}</small></p>{{end}}
 {{/* Installed versions are marked; this line explains the marks. */}}
 {{if .InstalledCount}}
 <p class="muted">{{t $.Lang "find.installed_note1"}} <strong>{{t $.Lang "find.installed"}}</strong>{{t $.Lang "find.installed_note2"}}</p>
@@ -123,7 +125,7 @@
 {{/* The numbers $ri and $vi make every command on the page get its own name, so each Copy button finds its own command. */}}
 {{range $ri, $r := .Results}}
 <div class="findresult">
-<h3><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Name}}<span class="sr-only"> {{t $.Lang "find.new_window"}}</span></a> {{template "stateicon" .Icon}}</h3>
+<h3><a{{if .Installed}} class="installedname"{{end}} href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{.Name}}<span class="sr-only"> {{t $.Lang "find.new_window"}}</span></a> {{template "stateicon" .Icon}}{{range .TypeBadges}} {{if .Kind}}<span class="typebadge">{{if eq .Kind "moe"}}MoE{{else}}{{t $.Lang "find.type_dense"}}{{end}}{{if .Sizes}} ({{.Sizes}}){{end}}</span>{{else}}<span class="typeunknown">{{t $.Lang "find.type_unknown"}}{{if .Sizes}} ({{.Sizes}}){{end}}</span>{{end}}{{end}}{{if .TypesSkipped}} <span class="typeunknown">{{tf $.Lang "find.type_skipped" .TypesSkipped}}</span>{{end}}{{if .Installed}} <strong class="installedname">{{t $.Lang "find.installed"}}</strong>{{end}}</h3>
 <p>{{.Description}}</p>
 <p class="muted"><small>{{t $.Lang "find.abilities"}} {{if .Abilities}}{{.Abilities}}{{else}}{{t $.Lang "find.none_listed"}}{{end}} &middot; {{t $.Lang "find.sizes"}} {{if .Sizes}}{{.Sizes}}{{else}}{{t $.Lang "find.none_listed"}}{{end}} &middot; {{t $.Lang "find.downloads"}} {{.Pulls}}</small></p>
 {{/* Which of the person's choices this model matched. */}}
@@ -139,7 +141,7 @@
 {{if .Unavailable}}<p class="warn">{{.Unavailable}}{{t $.Lang "find.open_official"}}</p>{{else}}
 {{if eq .FitCount 0}}<p class="warn">{{t $.Lang "find.none_fit"}}</p>{{end}}
 <ul class="findversions">
-{{range $vi, $v := .Versions}}<li{{if not .Fits}} class="nofit"{{end}}>{{template "stateicon" .Icon}} {{if .Fits}}<strong>{{if .NeedsUpdate}}{{t $.Lang "find.fits_after"}}{{else}}{{t $.Lang "find.fits"}}{{end}}</strong> <code id="cmd-{{$ri}}-{{$vi}}-local">{{.Command}}</code> <button type="button" class="copybtn" data-target="cmd-{{$ri}}-{{$vi}}-local" hidden aria-label="{{t $.Lang "find.aria_copy_local"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button>{{else}}<strong>{{t $.Lang "find.not_fit"}}</strong> <code>{{.Command}}</code>{{end}} &middot; {{if .Size}}{{.Size}}{{else}}{{t $.Lang "find.size_not_shown"}}{{end}}{{if .Context}} &middot; {{.Context}} {{t $.Lang "find.context_word"}}{{end}}{{if .Age}} &middot; {{t $.Lang "find.updated_word"}} {{.Age}}{{end}}{{if .Input}} &middot; {{.Input}}{{end}}{{if .Installed}} &middot; <span class="installedmark">{{.Note}}</span>{{end}}{{if .Reason}}<br><small>{{.Reason}}</small>{{end}}
+{{range $vi, $v := .Versions}}<li{{if not .Fits}} class="nofit"{{end}}>{{template "stateicon" .Icon}} {{if .Installed}}<span class="installedline">{{end}}{{if .Fits}}<strong>{{if .NeedsUpdate}}{{t $.Lang "find.fits_after"}}{{else}}{{t $.Lang "find.fits"}}{{end}}</strong> <code id="cmd-{{$ri}}-{{$vi}}-local">{{.Command}}</code>{{if eq .Type.Kind "moe"}} <span class="typebadge">MoE</span>{{else if eq .Type.Kind "dense"}} <span class="typebadge">{{t $.Lang "find.type_dense"}}</span>{{end}} <button type="button" class="copybtn" data-target="cmd-{{$ri}}-{{$vi}}-local" hidden aria-label="{{t $.Lang "find.aria_copy_local"}}"><svg class="copyicon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span class="copylabel">{{t $.Lang "find.copy"}}</span></button>{{else}}<strong>{{t $.Lang "find.not_fit"}}</strong> <code>{{.Command}}</code>{{if eq .Type.Kind "moe"}} <span class="typebadge">MoE</span>{{else if eq .Type.Kind "dense"}} <span class="typebadge">{{t $.Lang "find.type_dense"}}</span>{{end}}{{end}} &middot; {{if .Size}}{{.Size}}{{else}}{{t $.Lang "find.size_not_shown"}}{{end}}{{if .Context}} &middot; {{.Context}} {{t $.Lang "find.context_word"}}{{end}}{{if .Age}} &middot; {{t $.Lang "find.updated_word"}} {{.Age}}{{end}}{{if .Input}} &middot; {{.Input}}{{end}}{{if .Installed}} &middot; <span class="installedmark">{{.Note}}</span>{{end}}{{if .Reason}}<br><small>{{.Reason}}</small>{{end}}{{if .Installed}}</span>{{end}}
 {{if .Fits}}
 {{/* The command depends on where Ollama runs; the monitor cannot know that, so Docker and Kubernetes are offered too, folded away until wanted. */}}
 <details class="othercmds"><summary>{{t $.Lang "find.docker_k8s"}}</summary>
@@ -155,8 +157,8 @@
 {{if .More}}<p class="muted"><small>{{tf $.Lang "find.more_versions" .More}}</small></p>{{end}}
 {{/* A simple comparison of the plain size versions, smallest download first. */}}
 {{if .SizeRows}}<details class="othercmds"><summary>{{tf $.Lang "find.compare_sizes_n" (len .SizeRows)}}</summary>
-<table class="cmds"><thead><tr><th scope="col">{{t $.Lang "find.col_version"}}</th><th scope="col">{{t $.Lang "find.col_download"}}</th><th scope="col">{{t $.Lang "find.col_context"}}</th><th scope="col">{{t $.Lang "find.col_here"}}</th></tr></thead><tbody>
-{{range .SizeRows}}<tr><td><code>{{.Tag}}</code>{{if .Installed}} <strong>{{t $.Lang "find.installed"}}</strong>{{end}}</td><td>{{if .Size}}{{.Size}}{{else}}{{t $.Lang "find.not_shown"}}{{end}}</td><td>{{if .Context}}{{.Context}}{{else}}{{t $.Lang "find.not_shown"}}{{end}}</td><td>{{if .Fits}}{{t $.Lang "find.fits_lower"}}{{if .NeedsUpdate}} {{t $.Lang "find.update_first"}}{{end}}{{else}}{{.Reason}}{{end}}</td></tr>
+<table class="cmds"><thead><tr><th scope="col">{{t $.Lang "find.col_version"}}</th><th scope="col">{{t $.Lang "find.col_download"}}</th><th scope="col">{{t $.Lang "find.col_context"}}</th><th scope="col">{{t $.Lang "find.col_type"}}</th><th scope="col">{{t $.Lang "find.col_here"}}</th></tr></thead><tbody>
+{{range .SizeRows}}<tr{{if .Installed}} class="installedline"{{end}}><td><code>{{.Tag}}</code>{{if .Installed}} <strong>{{t $.Lang "find.installed"}}</strong>{{end}}</td><td>{{if .Size}}{{.Size}}{{else}}{{t $.Lang "find.not_shown"}}{{end}}</td><td>{{if .Context}}{{.Context}}{{else}}{{t $.Lang "find.not_shown"}}{{end}}</td><td>{{if eq .Type.Kind "moe"}}MoE{{else if eq .Type.Kind "dense"}}{{t $.Lang "find.type_dense"}}{{else}}{{t $.Lang "find.type_unknown"}}{{end}}</td><td>{{if .Fits}}{{t $.Lang "find.fits_lower"}}{{if .NeedsUpdate}} {{t $.Lang "find.update_first"}}{{end}}{{else}}{{.Reason}}{{end}}</td></tr>
 {{end}}</tbody></table></details>{{end}}
 {{end}}
 </div>

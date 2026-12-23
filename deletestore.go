@@ -48,6 +48,8 @@ type deletedModel struct {
 	ContextLength int64 `json:"context_length,omitempty"`
 	// Capabilities are Ollama's own words for the abilities.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// Type is "dense" or "moe", read from Ollama just before the deletion; empty when not known or saved by an earlier version.
+	Type string `json:"type,omitempty"`
 } // end of deletedModel
 
 // deletedFile is the layout of the file on disk.

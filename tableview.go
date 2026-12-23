@@ -71,6 +71,8 @@ type rowView struct {
 	TimerExpired bool
 	// Tags are the plain-word tags under the name: size class, memory of a conversation and abilities.
 	Tags []string
+	// Type is "dense", "moe" or empty when not known.
+	Type string
 } // end of rowView
 
 // groupView is one category section.
@@ -95,6 +97,8 @@ type deletedRow struct {
 	WhenText string
 	// Tags are the plain-word tags of the model, from what was saved at deletion or, failing that, from its saved tests; empty when nothing is known.
 	Tags []string
+	// Type is "dense", "moe" or empty when it was not saved at deletion.
+	Type string
 } // end of deletedRow
 
 // deletedRows turns the remembered deleted models into rows; a name that is installed again is left out (it was restored, or pulled by hand).
@@ -109,7 +113,7 @@ func deletedRows(items []deletedModel, installed []installedModel, facts func(st
 			continue
 		} // end of the installed check
 		// Add the row.
-		rows = append(rows, deletedRow{Name: d.Name, SizeText: formatSize(d.Size), WhenText: d.DeletedAt.Local().Format("2 Jan 2006 15:04 MST"), Tags: deletedTags(d, facts)})
+		rows = append(rows, deletedRow{Name: d.Name, SizeText: formatSize(d.Size), WhenText: d.DeletedAt.Local().Format("2 Jan 2006 15:04 MST"), Tags: deletedTags(d, facts), Type: d.Type})
 	} // end of the loop
 	// Hand back.
 	return rows

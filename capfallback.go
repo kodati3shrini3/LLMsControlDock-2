@@ -66,6 +66,12 @@ func resetFacts() {
 	defer factsMemory.Unlock()
 	// A fresh map.
 	factsMemory.byKey = map[string]modelFacts{}
+	// The remembered model types too.
+	typeMemory.Lock()
+	// A fresh map for them.
+	typeMemory.byKey = map[string]localType{}
+	// Let go.
+	typeMemory.Unlock()
 } // end of resetFacts
 
 // fillFromShow completes the list in place: for each model whose capabilities or context length are missing it uses what /api/show says. It never fails the list: a model that cannot be asked stays as /api/tags gave it.

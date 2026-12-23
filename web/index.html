@@ -495,6 +495,8 @@
 {{/* End of the icon column. */}}
 </span>
 {{.Name}}
+{{/* Dense or mixture of experts, in a box next to the name. */}}
+{{if eq .Type "moe"}} <span class="typebadge">MoE</span>{{else if eq .Type "dense"}} <span class="typebadge">{{t $.Lang "find.type_dense"}}</span>{{else}} <span class="typeunknown muted">{{t $.Lang "main.type_unknown"}}</span>{{end}}
 {{/* The plain-word tags under the name: size, memory of a conversation and abilities; a figure Ollama did not report gives no tag. */}}
 {{template "tags" (tagsof .Tags (src $.Lang .Name))}}</th>
 {{/* The state cell: a dot (solid green when loaded, an empty ring when not) plus the words, so colour is never the only signal. */}}
@@ -613,7 +615,7 @@
 {{/* End of the icon column. */}}
 </span>
 {{/* The name is struck through; the line under it says when and how big. */}}
-<s>{{.Name}}</s>{{if .Tags}}{{template "tags" (tagsof .Tags nosrc)}}{{else}}<br>{{end}}<span class="muted ghostnote">{{tf $.Lang "main.deleted_note" .WhenText .SizeText}}{{if not .Tags}}{{t $.Lang "main.no_tags_saved"}}{{end}}</span></th>
+<s>{{.Name}}</s>{{if eq .Type "moe"}} <span class="typebadge">MoE</span>{{else if eq .Type "dense"}} <span class="typebadge">{{t $.Lang "find.type_dense"}}</span>{{else}} <span class="typeunknown muted">{{t $.Lang "main.type_unknown"}}</span>{{end}}{{if .Tags}}{{template "tags" (tagsof .Tags nosrc)}}{{else}}<br>{{end}}<span class="muted ghostnote">{{tf $.Lang "main.deleted_note" .WhenText .SizeText}}{{if not .Tags}}{{t $.Lang "main.no_tags_saved"}}{{end}}</span></th>
 {{/* One wide cell for the rest of the row. */}}
 <td colspan="9" class="muted">{{t $.Lang "main.deleted_row"}}</td>
 </tr>{{/* end of the greyed row. */}}

@@ -869,6 +869,8 @@ type versionView struct {
 	NeedsUpdate bool
 	// Icon is the can-be-installed or cannot-be-installed symbol with its tooltip.
 	Icon iconView
+	// Type says dense or mixture of experts, for the versions that were checked.
+	Type modelType
 } // end of versionView
 
 // resultView is one model as the page shows it.
@@ -907,6 +909,14 @@ type resultView struct {
 	OllamaState string
 	// OllamaNote is the sentence shown for it.
 	OllamaNote string
+	// Installed is true when any version of this model is installed in Ollama now.
+	Installed bool
+	// TypeBadges are the Dense and MoE labels next to the model name.
+	TypeBadges []typeBadge
+	// Types is dense or mixture of experts for each checked size.
+	Types []sizeType
+	// TypesSkipped counts the sizes that were not checked.
+	TypesSkipped int
 } // end of resultView
 
 // isCloudTag says whether a version name is a cloud version: Ollama names them name:cloud or name:size-cloud.
@@ -1253,6 +1263,8 @@ func buildResult(m siteModel, tags []siteTag, why string, sel findSelection, mar
 			// Ask the marker.
 			v.Installed, v.Note = mark(t.Tag)
 		} // end of the marker check
+		// One installed version marks the whole model.
+		r.Installed = r.Installed || v.Installed
 		// Why it does not fit, if it does not.
 		v.Reason = versionReason(t, sel)
 		// Fits when there is no reason.
@@ -1817,6 +1829,10 @@ func fillResults(ctx context.Context, shown []siteModel, sel findSelection, copy
 	var wg sync.WaitGroup
 	// At most findParallel at the same time.
 	gate := make(chan struct{}, findParallel)
+	// All type reads of this search share one time limit.
+	typeCtx, stopTypes := context.WithTimeout(ctx, typeBudget)
+	// Release the timer at the end.
+	defer stopTypes()
 	// Start one read per model.
 	for i := range shown {
 		// One more to wait for.
@@ -1845,6 +1861,8 @@ func fillResults(ctx context.Context, shown []siteModel, sel findSelection, copy
 			} // end of the failure check
 			// The model with its versions.
 			results[i] = buildResult(shown[i], tags, "", sel, mark)
+			// Dense or mixture of experts, per size.
+			addModelTypes(typeCtx, &results[i], tags)
 			// The model's own page may say which Ollama version it needs; when the page cannot be read, nothing is said about it.
 			if txt, perr := fetchSiteModelText(ctx, shown[i].Name); perr == nil {
 				// A sentence of the kind "requires Ollama 0.35.1 or later".

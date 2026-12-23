@@ -4063,3 +4063,39 @@ button.helpclose[hidden] {
   /* Space above and below. */
   margin: 0.75rem 0;
 } /* end of rule */
+
+/* Find LLM: the Dense or MoE label, plain text in a frame next to a name or command. */
+.typebadge {
+  /* Plain text, also inside a bold heading or an installed line. */
+  font-weight: 400;
+  /* A thin frame in the text colour, so it works in both themes. */
+  border: 1px solid currentColor;
+  /* Slightly rounded. */
+  border-radius: 0.3rem;
+  /* Room inside the frame. */
+  padding: 0 0.35rem;
+  /* Keeps the label together on one line when it is short. */
+  display: inline-block;
+  /* Readable also inside a large heading. */
+  font-size: max(0.8em, 0.85rem);
+}
+
+/* Find LLM: a size whose type could not be read, kept quiet so it is not mistaken for an answer. */
+.typeunknown {
+  /* Normal weight. */
+  font-weight: 400;
+  /* Small. */
+  font-size: 0.85rem;
+}
+
+/* Find LLM: an installed model's name and version line are bold green; the word Installed says it too, so colour is not the only sign. */
+.installedname,
+a.installedname:visited,
+.installedline,
+.installedline code,
+.installedline small {
+  /* The green of the other good signs. */
+  color: var(--ok);
+  /* Bold. */
+  font-weight: 700;
+}

@@ -33,6 +33,8 @@ type modelDetails struct {
 	QuantizationLevel string `json:"quantization_level"`
 	// ContextLength is the largest context the model supports, in tokens.
 	ContextLength int64 `json:"context_length"`
+	// Format is the model file format, for example "gguf".
+	Format string `json:"format"`
 	// EmbeddingLength is the width of the model's internal vectors.
 	EmbeddingLength int64 `json:"embedding_length"`
 } // end of modelDetails
