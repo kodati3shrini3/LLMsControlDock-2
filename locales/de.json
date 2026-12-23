@@ -1344,6 +1344,7 @@
  "p:not ranked": "nicht gerankt",
  "p:not recognised": "nicht erkannt",
  "p:not recognised (%v)": "nicht erkannt (%v)",
+ "p:class estimated from memory use": "Klasse aus dem Speicherverbrauch geschätzt",
  "p:not reported": "nicht gemeldet",
  "p:not run by the developer on a real computer of this kind. The program compiles for it; nothing more is claimed.": "auf einem echten Rechner dieser Art vom Entwickler nicht ausgeführt. Das Programm lässt sich dafür kompilieren; mehr wird nicht behauptet.",
  "p:not saved (older test)": "nicht gespeichert (älterer Test)",

@@ -79,6 +79,11 @@ func localizeCmpCell(lang, s string) string {
 		// The word, the colon and the reason.
 		return tp(lang, "yes") + colonFor(lang) + localizeFindSentence(lang, rest)
 	} // end of the busy check
+	// A size label with the estimate note after it, such as "not reported (class estimated from memory use)".
+	if size, ok := strings.CutSuffix(s, " (class estimated from memory use)"); ok {
+		// The size label and the note are translated separately.
+		return localizeFindSentence(lang, size) + " (" + tp(lang, "class estimated from memory use") + ")"
+	} // end of the estimate check
 	// A bare rank.
 	if m := rankRe.FindStringSubmatch(s); m != nil && lang == "fr" {
 		// French writes "n° 3".

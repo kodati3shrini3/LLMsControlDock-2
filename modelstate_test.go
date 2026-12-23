@@ -118,3 +118,19 @@ func TestComparePageAndDownloadsMarkDeleted(t *testing.T) {
 		t.Error("PDF has no strike-through stroke") // Report.
 	} // End of the check.
 } // End of TestComparePageAndDownloadsMarkDeleted.
+
+// TestEstimatedClassLabelIsTranslated checks the size label of a model whose class was estimated, on the German and French pages.
+func TestEstimatedClassLabelIsTranslated(t *testing.T) {
+	for lang, want := range map[string]string{ // The expected wording in each language.
+		"en": "not reported (class estimated from memory use)",              // English stays as built.
+		"de": "nicht gemeldet (Klasse aus dem Speicherverbrauch geschätzt)", // German.
+		"fr": "non communiqué (classe estimée d'après la mémoire utilisée)", // French.
+	} { // Each language.
+		if got := localizeCmpCell(lang, "not reported (class estimated from memory use)"); got != want { // The model with no size.
+			t.Errorf("%s: %q", lang, got) // Report.
+		} // End of the check.
+	} // End of the loop.
+	if got := localizeCmpCell("de", "7.3B (class estimated from memory use)"); !strings.HasPrefix(got, "7.3B (Klasse ") { // A model with a size keeps its figure.
+		t.Errorf("sized label: %q", got) // Report.
+	} // End of the check.
+} // End of TestEstimatedClassLabelIsTranslated.
