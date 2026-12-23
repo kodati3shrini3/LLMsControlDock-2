@@ -50,3 +50,28 @@ scripts/
 # Private notes about the security tools and their results: project document only, they must never reach GitHub
 Go-*-and-security-tools*.md
 *-security-tools*.md
+# Archives: never committed; releases are published on the GitHub Releases page, not in git
+*.zip
+*.tar
+*.tgz
+*.tar.gz
+*.gz
+*.bz2
+*.xz
+*.7z
+*.rar
+
+# Backups and leftovers from editors, patch tools and manual copies
+*.bak
+*.backup
+*.orig
+*.rej
+*.swp
+*~
+
+# Downloaded packages and disk images
+*.deb
+*.rpm
+*.iso
+*.dmg
+*.msi
