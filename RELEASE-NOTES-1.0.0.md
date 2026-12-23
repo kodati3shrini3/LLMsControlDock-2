@@ -9,7 +9,7 @@ This release builds on 0.34.2. It adds a German and a French version of the web 
 | Where | What changed |
 |---|---|
 | Languages | The web pages come in **English, German and French**. Choose with the flags at the top right of every page; English is the default and your choice is remembered. German uses Swiss spelling (ss instead of the letter ß). The PDF and CSV reports and the command-line messages stay in English. |
-| Header and look | A new header: the icon and the name at the left, and at the right the text size, the language flags, the light and dark theme, Help, About and Close. Section headings sit in a coloured band, and the same header and flags are on every page. |
+| Header and look | A new header: the icon and the name at the left (on the main page with the tombaCat picture before them), and at the right the text size, the language flags, the light and dark theme, Help, About and Close. Section headings sit in a coloured band, and the same header and flags are on every page. |
 | Text size | Two sizes, **M** (the default, 15 pixels) and **L** (18.6 pixels), chosen with the M and L buttons. Your choice is remembered. |
 | Logo | A transparent logo: it sits directly on the page in the light and the dark theme. In the dark theme the dark letters of "Control" are carried by a thin light outline. The comparison PDF and the README use it too. |
 | Model source | Each installed model shows where it came from (for example the Ollama library, Hugging Face or an Ollama user) as a short label under its name, with a link to the model's page where one is known. |
