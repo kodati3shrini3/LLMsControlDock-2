@@ -8,6 +8,8 @@ import ( // import lists the standard-library packages this file uses.
 	"image/png"
 	// net/http provides the method and status names.
 	"net/http"
+	// os reads the stylesheet.
+	"os"
 	// strings looks for texts in the page.
 	"strings"
 	// testing is Go's test tool.
@@ -50,3 +52,23 @@ func TestTombaCatIsOnTheMainPageOnly(t *testing.T) {
 		} // end of the check
 	} // end of the loop
 } // end of TestTombaCatIsOnTheMainPageOnly
+
+// TestTombaCatLinesUpWithTheBar checks that the left margin of the picture's white pad cancels its white edge, so the lettering starts where the bars of the boxes below start.
+func TestTombaCatLinesUpWithTheBar(t *testing.T) {
+	// Read the stylesheet.
+	css, err := os.ReadFile("web/app.css")
+	// It must be readable.
+	if err != nil {
+		// Stop the test.
+		t.Fatal(err)
+	} // end of the read check
+	// The pad rule.
+	_, rule, found := strings.Cut(string(css), ".hdrbrand .catpad {")
+	// Keep only that rule.
+	rule, _, _ = strings.Cut(rule, "} /* end of rule */")
+	// The white edge and the margin that cancels it at the left.
+	if !found || !strings.Contains(rule, "padding: 4px;") || !strings.Contains(rule, "margin: -12px -2px -12px -4px;") {
+		// Report the rule.
+		t.Errorf("the picture does not line up with the bar below: %s", rule)
+	} // end of the check
+} // end of TestTombaCatLinesUpWithTheBar

@@ -23,7 +23,7 @@
 {{template "langbar" lbar .Lang .Token "/"}}
 <span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>{{t $.Lang "load.h1"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "load.h1"}} <code>{{.Model}}</code></span></h1>
 {{/* Version 1: the model can be loaded and the person must confirm. */}}
 {{if eq .Kind "confirm"}}
 {{/* A warning first, when free memory is short or close. */}}

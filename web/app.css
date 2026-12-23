@@ -3915,8 +3915,8 @@ button.helpclose[hidden] {
   background: #fff;
   /* The same white edge on all four sides. */
   padding: 4px;
-  /* Reach over the 12 pixel header padding above and below; the 4 pixel edge, the 10 pixel gap and -2 pixels make 12 pixels from the picture to the icon. */
-  margin: -12px -2px -12px 0;
+  /* Reach over the 12 pixel header padding above and below; -4 pixels at the left cancel the white edge, so the lettering of the picture lines up with the bar of the box below; the 4 pixel edge, the 10 pixel gap and -2 pixels make 12 pixels from the picture to the icon. */
+  margin: -12px -2px -12px -4px;
   /* Never squeezed in a narrow window. */
   flex: none;
 } /* end of rule */
@@ -3927,4 +3927,45 @@ button.helpclose[hidden] {
   height: calc(2.75rem + 16px);
   /* The width follows the shape of the picture. */
   width: auto;
+} /* end of rule */
+
+/* The page title is a flex box, so its words sit in one span that keeps the space before the model name; a long name may wrap. */
+.panel > h1 > span {
+  /* Allow the span to be narrower than a long name. */
+  min-width: 0;
+  /* Break a very long name instead of overflowing. */
+  overflow-wrap: anywhere;
+} /* end of rule */
+
+/* The model name in a page title: the brand navy of the logo palette. */
+.panel > h1 code {
+  /* Dark blue on the light band. */
+  color: var(--brand-navy);
+} /* end of rule */
+
+/* Dark theme chosen: navy cannot be read on a dark band, so a light blue of the palette is used. */
+:root[data-theme="dark"] .panel > h1 code {
+  /* Light blue. */
+  color: #7fb2f0;
+} /* end of rule */
+
+/* The computer's own dark setting, when no theme was chosen. */
+@media (prefers-color-scheme: dark) {
+  /* The same light blue. */
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .panel > h1 code {
+    /* Light blue. */
+    color: #7fb2f0;
+  } /* end of rule */
+} /* end of media rule */
+
+/* The thinking note on the model settings page. */
+.thinknote {
+  /* A thin outline, so it is seen as one block without colour. */
+  border: 1px solid var(--line);
+  /* Softly rounded, like the other boxes. */
+  border-radius: 4px;
+  /* Room inside. */
+  padding: 0 0.75rem;
+  /* Space above and below. */
+  margin: 0.75rem 0;
 } /* end of rule */

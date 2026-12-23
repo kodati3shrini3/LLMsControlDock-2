@@ -183,10 +183,16 @@ var helpTopics = []helpTopic{
 	{
 		ID:    "tune-model",
 		Title: "Tune a model: inference parameters",
-		Intro: "Inference parameters are stored inside the model in Ollama, so every program that loads the model without a value of its own uses them. The model must not be loaded: a loaded model keeps the settings it was loaded with. A saved setting can be changed but never emptied. The Modelfile button only shows the model's Modelfile, read-only.",
+		// The introduction: where the parameters are stored, and why thinking is not one of them.
+		Intro: "Inference parameters are stored inside the model in Ollama, so every program that loads the model without a value of its own uses them. The model must not be loaded: a loaded model keeps the settings it was loaded with. A saved setting can be changed but never emptied. The Modelfile button only shows the model's Modelfile, read-only. Thinking cannot be saved in a model. Each program chooses it for every request; the settings page shows how to turn it off.",
 		Steps: []helpStep{
 			{0, "Press the inference parameters icon on an unloaded model."},
-			{1, "Shows the saved values and a field for each new one."},
+			// The app asks Ollama on this computer (POST /api/show).
+			{1, "Asks Ollama about the model."},
+			// Ollama sends both in the same reply.
+			{2, "Answers with the saved values and the thinking choices."},
+			// The page is drawn from that reply.
+			{1, "Shows the values, new fields and the thinking box."},
 			{0, "Type the new values and press Review the changes."},
 			{1, "Shows now and after saving, and warns that the model changes."},
 			{0, "Press Yes, save them into the model."},

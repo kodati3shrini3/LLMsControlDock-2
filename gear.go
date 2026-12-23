@@ -64,6 +64,8 @@ type showReply struct {
 	ModelInfo map[string]json.RawMessage `json:"model_info"`
 	// Capabilities lists what the model can do (for example completion, vision, embedding); the Ollama API documentation lists it for /api/show since version 0.6.4.
 	Capabilities []string `json:"capabilities"`
+	// Thinking holds the model's thinking choices; it stays raw text so an unexpected shape cannot break the page.
+	Thinking json.RawMessage `json:"thinking"`
 } // end of showReply
 
 // paramLine is one saved parameter, such as num_ctx with 8192.
@@ -340,6 +342,8 @@ type gearPage struct {
 	Detail string
 	// Max is the model's largest context size; 0 when unknown.
 	Max int64
+	// Thinking says whether the model can think and what it does by default (shown, never saved).
+	Thinking thinkFacts
 	// Theme is the saved theme choice, as on the main page.
 	Theme string
 	// Lang is the chosen language code (en, de or fr).
@@ -364,12 +368,14 @@ type gearFacts struct {
 	Lines []paramLine
 	// Max is the model's context length, 0 when unknown.
 	Max int64
+	// Thinking says whether the model can think and what it does by default.
+	Thinking thinkFacts
 } // end of gearFacts
 
 // pageOf starts the page figures from the facts: the model, its maximum context length and the parameters that are not edited here.
 func pageOf(f gearFacts) gearPage {
 	// Copy only what the page shows.
-	return gearPage{Model: f.Model, Max: f.Max, Others: f.Others}
+	return gearPage{Model: f.Model, Max: f.Max, Others: f.Others, Thinking: f.Thinking}
 } // end of pageOf
 
 // change is one setting that the typed values would change.

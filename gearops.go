@@ -80,7 +80,7 @@ func lookAtGear(ctx context.Context, base *url.URL, name string) gearLook {
 		} // end of the check
 	} // end of the loop
 	// Hand everything back.
-	return gearLook{Outcome: outcomeOK, Facts: gearFacts{Model: name, Others: others, Saved: savedMap(lines), Lines: lines, Max: max}}
+	return gearLook{Outcome: outcomeOK, Facts: gearFacts{Model: name, Others: others, Saved: savedMap(lines), Lines: lines, Max: max, Thinking: readThinking(info.Thinking, info.Capabilities)}}
 } // end of lookAtGear
 
 // gearSaveRun is the answer to "were the settings saved?".

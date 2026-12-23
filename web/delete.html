@@ -23,7 +23,7 @@
 {{/* Version 1: the model is not loaded and the person must confirm. */}}
 {{if eq .Kind "confirm"}}
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</h1>
+<h1><span>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</span></h1>
 {{/* The warning bar. */}}
 <p class="warn" role="alert"><strong>{{t $.Lang "delete.removes"}}</strong></p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
@@ -71,7 +71,7 @@
 {{/* Version 2: the model is loaded, so it may be in use. */}}
 {{else if eq .Kind "busy"}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</h1>
+<h1><span>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code>{{t $.Lang "delete.q"}}</span></h1>
 {{/* The warning bar. */}}
 <p class="warn" role="alert"><strong>{{t $.Lang "delete.busy_lead"}}</strong></p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
@@ -111,7 +111,7 @@
 {{/* Version 3: the delete worked. */}}
 {{else if eq .Kind "done"}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.h1_done"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "delete.h1_done"}} <code>{{.Model}}</code></span></h1>
 {{/* Say so; it was checked afterwards. */}}
 <p><strong>{{t $.Lang "common.done"}}</strong> {{tf $.Lang "delete.done_text" .SizeText}}</p>
 {{/* A problem with the memory file, if any. */}}
@@ -126,7 +126,7 @@
 {{/* Version 4: the model is not installed (any more). */}}
 {{else if eq .Kind "gone"}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></span></h1>
 {{/* Say so; there is nothing to delete. */}}
 <p>{{t $.Lang "delete.gone"}}</p>
 {{/* A link back. */}}
@@ -134,7 +134,7 @@
 {{/* Version 5: how to restore (information only in this phase). */}}
 {{else if eq .Kind "restore"}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.restore"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "delete.restore"}} <code>{{.Model}}</code></span></h1>
 {{/* What is remembered. */}}
 <p>{{t $.Lang "delete.deleted_on"}} {{.When}}. {{t $.Lang "delete.size_then"}} <strong>{{.SizeText}}</strong>.{{if .Digest}} {{t $.Lang "delete.fp_then"}} <code>{{.Digest}}</code>.{{end}}</p>
 {{/* What the check of the Ollama library found: good news or a caution. */}}
@@ -193,7 +193,7 @@
 {{/* Version 5b: the history of a deleted model (read-only). */}}
 {{else if eq .Kind "history"}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.history_of"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "delete.history_of"}} <code>{{.Model}}</code></span></h1>
 {{if .Snaps}}
 {{/* One block per snapshot, newest first. */}}
 <p class="muted">{{t $.Lang "delete.taken"}}</p>
@@ -227,7 +227,7 @@
 {{/* Version 6: the greyed row was removed or is unknown. */}}
 {{else if eq .Kind "forgotten"}}
 {{/* The heading names the model. */}}
-<h1><code>{{.Model}}</code></h1>
+<h1><span><code>{{.Model}}</code></span></h1>
 {{/* Say so. */}}
 <p>{{t $.Lang "delete.forgotten"}}</p>
 {{/* A link back. */}}
@@ -235,7 +235,7 @@
 {{/* Version 7: something went wrong. */}}
 {{else}}
 {{/* The heading names the model. */}}
-<h1>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "delete.h1"}} <code>{{.Model}}</code></span></h1>
 {{/* Say what went wrong, in the plain words the program already uses. */}}
 <p><strong>{{t $.Lang "common.could_not"}}</strong> {{.Detail}}</p>
 {{/* A link back. */}}

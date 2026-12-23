@@ -21,7 +21,7 @@
 {{template "langbar" lbar .Lang .Token "/"}}
 <span class="tipbox backtop"><a class="backcircle" href="/" aria-label="{{t $.Lang "common.back"}}" aria-describedby="tipback"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></a><span class="tip tip-icon" role="tooltip" id="tipback">{{t $.Lang "common.back"}}</span></span>
 {{/* The heading names the model, so there is no doubt which one is meant. */}}
-<h1>{{t $.Lang "gear.h1"}} <code>{{.Model}}</code></h1>
+<h1><span>{{t $.Lang "gear.h1"}} <code>{{.Model}}</code></span></h1>
 {{/* Where the model came from, read from its name; it links to the model's page when one is known. */}}
 <p class="muted modelsource">{{t $.Lang "src.label"}} {{template "source" (src $.Lang .Model)}} <span class="muted">{{t $.Lang "src.note"}}</span></p>
 {{/* Version 1: the settings and the form. */}}
@@ -34,6 +34,60 @@
 {{end}}
 {{/* What these settings are. */}}
 <p class="muted">{{template "tipbox" .Tips.saved}}{{t $.Lang "gear.intro"}}</p>
+{{/* Thinking: shown only when Ollama says something about it; it cannot be saved in the model, so there is no field. */}}
+{{with .Thinking}}{{if .State}}
+{{/* A boxed note. */}}
+<div class="thinknote">
+{{/* The heading of the note. */}}
+<h2>{{t $.Lang "think.title"}}</h2>
+{{/* A thinking model that is on unless switched off. */}}
+{{if eq .State "on"}}<p>{{t $.Lang "think.on"}}</p>
+{{/* One that is off unless switched on. */}}
+{{else if eq .State "off"}}<p>{{t $.Lang "think.off"}}</p>
+{{/* One with a default level. */}}
+{{else if eq .State "level"}}<p>{{tf $.Lang "think.level" .Default}}</p>
+{{/* One whose default Ollama does not state. */}}
+{{else if eq .State "some"}}<p>{{t $.Lang "think.some"}}</p>
+{{/* One that cannot be switched off. */}}
+{{else if eq .State "always"}}<p>{{t $.Lang "think.always"}}</p>
+{{/* One that does not think. */}}
+{{else if eq .State "none"}}<p>{{t $.Lang "think.none"}}</p>
+{{/* A thinking model without reported choices. */}}
+{{else}}<p>{{t $.Lang "think.unknown"}}</p>
+{{/* End of the state choice. */}}
+{{end}}
+{{/* The level names Ollama reports, when there are any. */}}
+{{if .Levels}}<p>{{t $.Lang "think.levels"}} <code>{{.Levels}}</code></p>{{end}}
+{{/* How to switch it off, only when that is possible. */}}
+{{if or (eq .State "on") (eq .State "off") (eq .State "level") (eq .State "some")}}
+{{/* Why there is no field here. */}}
+<p>{{t $.Lang "think.why"}}</p>
+{{/* The three places where a request chooses. */}}
+<table class="settingtable">
+{{/* The headings. */}}
+<thead><tr><th scope="col">{{t $.Lang "think.col_where"}}</th><th scope="col">{{t $.Lang "think.col_off"}}</th></tr></thead>
+{{/* The rows. */}}
+<tbody>
+{{/* The terminal command. */}}
+<tr><th scope="row">{{t $.Lang "think.term"}}</th><td data-label="{{t $.Lang "think.col_off"}}"><code>ollama run {{$.Model}} --think=false</code></td></tr>
+{{/* The command inside a running chat. */}}
+<tr><th scope="row">{{t $.Lang "think.chat"}}</th><td data-label="{{t $.Lang "think.col_off"}}"><code>/set nothink</code></td></tr>
+{{/* The field of an API request. */}}
+<tr><th scope="row">{{t $.Lang "think.api"}}</th><td data-label="{{t $.Lang "think.col_off"}}"><code>"think": false</code></td></tr>
+{{/* End of the rows. */}}
+</tbody>
+{{/* End of the table. */}}
+</table>
+{{/* Where to type the command with Docker. */}}
+<p class="muted">{{t $.Lang "think.docker"}}</p>
+{{/* The official description. */}}
+<p><a href="https://docs.ollama.com/capabilities/thinking" target="_blank" rel="noopener noreferrer">{{t $.Lang "think.link"}}</a></p>
+{{/* End of the switch-off help. */}}
+{{end}}
+{{/* End of the note. */}}
+</div>
+{{/* End of the thinking part. */}}
+{{end}}{{end}}
 {{/* The form goes to the review step, which changes nothing yet. */}}
 <form method="post" action="/gear/review">
 {{/* The page token proves the form comes from this monitor. */}}
