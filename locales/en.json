@@ -217,7 +217,7 @@
  "find.installed_note2": ", with the answer speed from your saved performance test. Nothing is tested or installed from this page. To compare tested models, use the Compare tested models button on the home page.",
  "find.intro1": "Tick what the model must do and press",
  "find.intro2": ". Only models of the official Ollama library are listed, and each comes with the command that installs it. This page installs nothing.",
- "find.intro3": "Pressing the button reads the public list at ollama.com/library and, for the first ten models, their version lists. Your choices are not sent: the list is filtered on this computer.",
+ "find.intro3": "Pressing the button reads the public list at ollama.com/library and, for the first ten models (up to 30 on a search by name), their version lists. Your choices are not sent: the list is filtered on this computer.",
  "find.linux_script": "Linux (install script)",
  "find.match_all": "Match ALL ticked",
  "find.match_any": "Match ANY ticked",
@@ -716,5 +716,8 @@
  "unload.title": "Unload a model",
  "unload.yes": "Yes, unload it now",
  "src.label": "Source:",
- "src.note": "(read from the model name; a model made on this computer looks the same)"
+ "src.note": "(read from the model name; a model made on this computer looks the same)",
+ "find.by_name": "Search by name",
+ "find.by_name_label": "Type a model name, then press Enter",
+ "find.by_name_hint": "Example: qwen, mistral. Leave empty to use the ticks below."
 }

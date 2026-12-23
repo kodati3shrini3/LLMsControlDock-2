@@ -154,6 +154,7 @@ var findSentencePatterns = []string{
 	"Needs Ollama %v or newer (the model page says so); yours (%v) is new enough.",
 	"details are not available right now (%v)",
 	"Field of use: %v",
+	"Name contains: %v",
 	"Size %v (%v)",
 	"A version fits %v free disk and %v memory",
 	"A version fits %v free disk",

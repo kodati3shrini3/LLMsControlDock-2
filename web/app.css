@@ -3082,6 +3082,56 @@ html[data-size="large"] svg[width="22"] {
   margin: 1rem 0;
 } /* end of rule */
 
+/* Find LLM page: the "Always on" box and the "Search by name" box, side by side. */
+.findpair {
+  /* A grid lays the two boxes out in columns. */
+  display: grid;
+  /* Two equal columns when there is room, one when the window is narrow. */
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  /* Space between the two columns only; the boxes keep their own margins. */
+  column-gap: 1rem;
+} /* end of rule */
+
+/* Find LLM page: the name box fills its column without overflowing it. */
+.findpair input[type="search"] {
+  /* Use the width that is there. */
+  width: 100%;
+  /* But do not grow too long to read. */
+  max-width: 24rem;
+  /* Count the border and padding inside that width. */
+  box-sizing: border-box;
+  /* One thin line around the box, instead of the browser's two-tone edge. */
+  border: 1px solid var(--border);
+  /* Slightly rounded corners, like the groups around it. */
+  border-radius: 0.3rem;
+  /* Little room above and below, so the box is about as high as a tick row. */
+  padding: 0.05rem 0.4rem;
+  /* A small gap under the line above it. */
+  margin-top: 0.15rem;
+  /* The same font as the page. */
+  font-family: inherit;
+  /* The same text size as the words in the "Always on" box. */
+  font-size: 1em;
+  /* Page colours, so both themes work. */
+  background: transparent;
+  /* Readable typed text in both themes. */
+  color: var(--text);
+} /* end of rule */
+
+/* Find LLM page: the line above the name box starts level with the first tick row of the box beside it. */
+.findpair .namebox {
+  /* The same space above and below as a tick row. */
+  margin: 0.3rem 0;
+} /* end of rule */
+
+/* Find LLM page: the focused name box stays clearly marked, with one slim line instead of the thick ring with a gap. */
+.findpair input[type="search"]:focus-visible {
+  /* A single line in the control colour. */
+  outline: 2px solid var(--ctl);
+  /* Drawn over the border, so there is no second line. */
+  outline-offset: -1px;
+} /* end of rule */
+
 /* Find LLM page: a group of choices. */
 .findgroup {
   /* A plain outline. */

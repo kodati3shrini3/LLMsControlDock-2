@@ -36,12 +36,21 @@
 <p><label for="mem_gb"><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Tips.memory.ID}}">{{t $.Lang "find.memory"}}</span><span class="tip" role="tooltip" id="{{.Tips.memory.ID}}">{{template "tip" .Tips.memory}}</span></span></label> <input type="text" inputmode="decimal" id="mem_gb" name="mem_gb" value="{{.Mem}}" size="8"><br><small>{{.MemNote}}</small></p>
 <p><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Tips.gpu.ID}}">{{t $.Lang "find.gpu"}}</span><span class="tip" role="tooltip" id="{{.Tips.gpu.ID}}">{{template "tip" .Tips.gpu}}</span></span>: {{.GPU}}</p>
 </fieldset>
+{{/* Two boxes side by side: the fixed ticks and the search by name; a narrow window stacks them. */}}
+<div class="findpair">
 {{/* The fixed ticks: shown ticked and greyed, they cannot be changed. */}}
 <fieldset class="findgroup">
 <legend><strong>{{t $.Lang "find.always_on"}}</strong></legend>
 <label class="tickrow"><input type="checkbox" checked disabled> <span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Tips.supported.ID}}">{{t $.Lang "find.supported"}}</span><span class="tip" role="tooltip" id="{{.Tips.supported.ID}}">{{template "tip" .Tips.supported}}</span></span></label>
 <label class="tickrow"><input type="checkbox" checked disabled> <span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Tips.installable.ID}}">{{t $.Lang "find.installable"}}</span><span class="tip" role="tooltip" id="{{.Tips.installable.ID}}">{{template "tip" .Tips.installable}}</span></span></label>
 </fieldset>
+{{/* Search by name: when something is typed here, the tick boxes below do not apply. */}}
+<fieldset class="findgroup">
+<legend><span class="tipbox"><span class="help" tabindex="0" aria-describedby="{{.Tips.byname.ID}}"><strong>{{t $.Lang "find.by_name"}}</strong></span><span class="tip" role="tooltip" id="{{.Tips.byname.ID}}">{{template "tip" .Tips.byname}}</span></span></legend>
+{{/* The label and the box; the length limit is also checked by the program. */}}
+<p class="namebox"><label for="name_q">{{t $.Lang "find.by_name_label"}}</label><br><input type="search" id="name_q" name="name_q" value="{{.NameQuery}}" maxlength="100" autocomplete="off" spellcheck="false"><br><small>{{t $.Lang "find.by_name_hint"}}</small></p>
+</fieldset>
+</div>{{/* end of the pair of boxes. */}}
 {{/* What the model should be able to do. */}}
 <fieldset class="findgroup">
 <legend><strong>{{t $.Lang "find.should_do"}}</strong></legend>

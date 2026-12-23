@@ -35,6 +35,8 @@ var findTipHeadings = map[string]string{
 	"size": "Model size", "context": "Memory of a conversation",
 	// The two fixed ticks.
 	"supported": "Supported by Ollama", "installable": "Can be installed with Ollama",
+	// The name box.
+	"byname": "Search by name",
 	// The help line above the Installed models table.
 	"grouped": "How models are grouped",
 } // end of findTipHeadings
@@ -185,6 +187,15 @@ var findTexts = map[string]tooltip{
 		// What it helps with.
 		Decide: "Nothing to decide; it cannot be changed.",
 	}, // end of Can be installed with Ollama
+	// Search by name.
+	"Search by name": {
+		// What it means.
+		Plain: "Lists the official library models whose name contains what you type, newest first. The tick boxes are then cleared and not used.",
+		// A real case.
+		Example: "qwen, nemotron lists the models of both names.",
+		// What it helps with.
+		Decide: "Which version of a model family to try.",
+	}, // end of Search by name
 } // end of findTexts
 
 // makeFindTip builds one help bubble of the Find LLM page from its heading.

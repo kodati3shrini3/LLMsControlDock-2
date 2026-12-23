@@ -42,6 +42,15 @@ const maxFindVersions = 6
 // maxFindCloud is how many cloud-only models are shown in the cloud section; the rest are counted.
 const maxFindCloud = 10
 
+// maxNameResults is how many models a search by name shows; more than a tick search, because the person asked for one family.
+const maxNameResults = 30
+
+// maxNameRunes is the longest text the name box accepts, so an oversized entry is refused.
+const maxNameRunes = 100
+
+// maxNameTerms is how many comma-separated names one search accepts.
+const maxNameTerms = 5
+
 // The texts of the state icons' tooltips. Each is one short line, at most 130 characters, with no markup characters.
 const (
 	// tipCloud is for a cloud model.
@@ -318,6 +327,10 @@ type findSelection struct {
 	DiskGB float64
 	// MemGB is the memory in gigabytes; negative means not known.
 	MemGB float64
+	// Name is the text typed in the "Search by name" box, kept so the box shows it again.
+	Name string
+	// Terms are the lower-case names taken from that text; when there is at least one, the tick boxes do not apply.
+	Terms []string
 } // end of findSelection
 
 // abilityKeys are the ability tick boxes, in the order shown; each is also the label the library list page uses.
@@ -407,9 +420,73 @@ func parseFindForm(get func(string) string) (findSelection, []string) {
 	} // end of the memory check
 	// Keep it.
 	sel.MemGB = m
+	// A search by name: read the box and, when it names something, clear every tick.
+	sel, problems = applyNameSearch(sel, get("name_q"), problems)
 	// The result.
 	return sel, problems
 } // end of parseFindForm
+
+// applyNameSearch reads the "Search by name" box; with at least one name it returns a selection with all ticks cleared, newest first, that keeps only the machine figures.
+func applyNameSearch(sel findSelection, typed string, problems []string) (findSelection, []string) {
+	// Drop the spaces around the text.
+	text := strings.TrimSpace(typed)
+	// An empty box: the ticks apply as before.
+	if text == "" {
+		// Unchanged.
+		return sel, problems
+	} // end of the empty check
+	// Refuse an oversized entry.
+	if len([]rune(text)) > maxNameRunes {
+		// Say what to correct; the text is not kept.
+		return sel, append(problems, "Search by name: type at most 100 characters.")
+	} // end of the length check
+	// The names found.
+	var terms []string
+	// Each comma-separated part.
+	for _, part := range strings.Split(text, ",") {
+		// Compare without spaces and capitals.
+		if t := strings.ToLower(strings.TrimSpace(part)); t != "" {
+			// Keep it.
+			terms = append(terms, t)
+		} // end of the part check
+	} // end of the parts
+	// Only commas were typed: nothing to search by.
+	if len(terms) == 0 {
+		// Unchanged.
+		return sel, problems
+	} // end of the nothing check
+	// Too many names.
+	if len(terms) > maxNameTerms {
+		// Say what to correct.
+		problems = append(problems, "Search by name: type at most 5 names, separated by commas.")
+	} // end of the count check
+	// A fresh selection: no ticks, newest first, the machine figures kept to mark what does not fit.
+	return findSelection{Abilities: map[string]bool{}, Domains: map[string]bool{}, Sizes: map[string]bool{}, Contexts: map[string]bool{}, Sort: sortOrder(""), DiskGB: sel.DiskGB, MemGB: sel.MemGB, Name: text, Terms: terms}, problems
+} // end of applyNameSearch
+
+// nameHits returns the typed names that are part of the model's name.
+func nameHits(name string, terms []string) []string {
+	// Compare without capitals.
+	low := strings.ToLower(name)
+	// The names that match.
+	var hits []string
+	// Each typed name.
+	for _, t := range terms {
+		// Part of the model name.
+		if strings.Contains(low, t) {
+			// A match.
+			hits = append(hits, t)
+		} // end of the match check
+	} // end of the names
+	// Done.
+	return hits
+} // end of nameHits
+
+// nameMatch says whether a model passes the name search; with no names every model passes.
+func nameMatch(sel findSelection, m siteModel) bool {
+	// No name search, or at least one typed name is part of the model name.
+	return len(sel.Terms) == 0 || len(nameHits(m.Name, sel.Terms)) > 0
+} // end of nameMatch
 
 // domainDef describes one field of use: how a model is assigned to it, from its name and from the first words of its description.
 type domainDef struct {
@@ -612,6 +689,11 @@ func abilitiesMatch(sel findSelection, has map[string]bool) bool {
 func findCandidates(models []siteModel, sel findSelection) (out []siteModel, noSize int, cloud int) {
 	// Look at every model.
 	for _, m := range models {
+		// A search by name leaves out every other model.
+		if !nameMatch(sel, m) {
+			// Next.
+			continue
+		} // end of the name check
 		// Cloud-only models run on Ollama's servers, not on this computer, and may need an account; a cloud label together with sizes means local versions exist too.
 		if m.Cloud && len(m.Sizes) == 0 {
 			// Count and skip.
@@ -700,7 +782,7 @@ func findCloudModels(models []siteModel, sel findSelection) (out []siteModel, sk
 			has[a] = true
 		} // end of the fill
 		// The ticks of "What it should do": all of them or any of them, as chosen.
-		if abilitiesMatch(sel, has) && domainMatch(sel, m) {
+		if nameMatch(sel, m) && abilitiesMatch(sel, has) && domainMatch(sel, m) {
 			// Keep the match.
 			out = append(out, m)
 		} // end of the match check
@@ -985,6 +1067,11 @@ func qualifyReasons(m siteModel, sel findSelection) []string {
 	} // end of the ability loop
 	// The reasons.
 	var out []string
+	// A search by name: say which typed names matched.
+	if hits := nameHits(m.Name, sel.Terms); len(hits) > 0 {
+		// One line with all of them.
+		out = append(out, fmt.Sprintf("Name contains: %v", strings.Join(hits, ", ")))
+	} // end of the name reason
 	// Chat and writing: the model is neither an embedding nor a decision model.
 	if sel.Chat && !has["embedding"] && !has["decision"] {
 		// The reason.
@@ -1316,6 +1403,8 @@ type findPage struct {
 	UpdatedNote string
 	// DomainAnyMode is whether "Match ANY ticked" is chosen for the fields of use.
 	DomainAnyMode bool
+	// NameQuery is the text of the "Search by name" box.
+	NameQuery string
 	// Disk and Mem are the typed numbers, as text.
 	Disk, Mem string
 	// DiskNote and MemNote explain where the numbers come from.
@@ -1566,6 +1655,13 @@ func machineNotes(fm findMachine) (diskNote, memNote, gpu string) {
 func (s *findSite) pageFor(r *http.Request, v findView) findPage {
 	// The basic data.
 	data := findPage{Theme: themeFromRequest(r), Lang: langFromRequest(r), Size: sizeFromRequest(r), Token: s.token, Tips: s.tips, Chat: v.sel.Chat, AnyMode: v.sel.Any, DomainAnyMode: v.sel.DomainAny, SortName: sortOrder(v.sel.Sort) == "name", SortUpdated: sortOrder(v.sel.Sort) == "updated", UpdatedNote: updatedNote(v.sel.Sort, v.results, v.cloudRes), Problems: v.problems, Searched: v.searched, Error: v.errText, ReadAt: v.readAt, CopyNote: v.copyNote, InstalledNote: v.instNote, CloudResults: v.cloudRes, CloudMore: v.cloudMore, Results: v.results, Summary: findSummaryL(langFromRequest(r), len(v.results), v.total, v.cloud, v.noSize, v.sel.Sort, v.readAt)}
+	// Show the typed names again in their box.
+	data.NameQuery = v.sel.Name
+	// A name search that matched nothing needs its own advice, not "tick fewer".
+	if len(v.sel.Terms) > 0 && v.total == 0 {
+		// The advice, then when the list was read.
+		data.Summary = tp(data.Lang, "No model name in the official library contains what you typed. Check the spelling or type a shorter part.") + " " + fp(data.Lang, "The library list was read on %v.", v.readAt)
+	} // end of the no-name case
 	// The abilities.
 	for _, k := range abilityKeys {
 		// One box.
@@ -1761,6 +1857,11 @@ func fillResults(ctx context.Context, shown []siteModel, sel findSelection, copy
 	} // end of the model loop
 	// Wait.
 	wg.Wait()
+	// A search by name keeps the newest-first order, so models that do not fit stay in their place.
+	if len(sel.Terms) > 0 {
+		// Done.
+		return results
+	} // end of the name search check
 	// Models with a fitting version first (the order of popularity is kept inside each group).
 	sort.SliceStable(results, func(i, j int) bool {
 		// A model that fits somewhere comes first.
@@ -1853,10 +1954,17 @@ func (s *findSite) search(w http.ResponseWriter, r *http.Request) {
 	cands, noSize, cloud := findCandidates(lib.models, sel)
 	// The first ones get their tags pages read.
 	shown := cands
+	// How many to show: more for a search by name.
+	limit := maxFindResults
+	// A name search.
+	if len(sel.Terms) > 0 {
+		// The larger limit.
+		limit = maxNameResults
+	} // end of the limit choice
 	// Cut the list.
-	if len(shown) > maxFindResults {
+	if len(shown) > limit {
 		// Keep the first ones of the chosen order.
-		shown = shown[:maxFindResults]
+		shown = shown[:limit]
 	} // end of the cut
 	// What is installed here now, so installed versions can be marked; if Ollama cannot be read, nothing is marked and the page says so.
 	inst, instErr := fetchInstalled(r.Context(), s.addr.URL, defaultCheckTimeout)
@@ -1903,7 +2011,7 @@ func (s *findSite) resort(w http.ResponseWriter, r *http.Request) {
 		// The new order: Name A to Z, Most downloaded or, by default, most recently updated first.
 		s.kept.sel.Sort = sortOrder(r.PostFormValue("sort"))
 		// Sort the local models, keeping the ones with a fitting version first.
-		resortViews(s.kept.results, s.kept.sel.Sort, true)
+		resortViews(s.kept.results, s.kept.sel.Sort, len(s.kept.sel.Terms) == 0)
 		// Sort the cloud-only models (they have no versions to fit).
 		resortViews(s.kept.cloudRes, s.kept.sel.Sort, false)
 	} // end of the kept check
