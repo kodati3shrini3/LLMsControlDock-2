@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" href="/icon.png">
 {{/* While the page is being watched it reloads itself; Pause removes this line. It needs no script. */}}
 {{/* No automatic update while the key is open, so it does not vanish while it is being read. */}}
-{{if and (not .Paused) (not .KeyOpen) (not .NumbersOpen)}}<meta http-equiv="refresh" content="{{.RefreshSeconds}}">{{end}}
+{{if and (not .Paused) (not .KeyOpen) (not .NumbersOpen) (not .CatOpen)}}<meta http-equiv="refresh" content="{{.RefreshSeconds}}">{{end}}
 </head>{{/* end of the head. */}}
 <body>{{/* start of the visible page. */}}
 {{/* The result of the icon button, shown once. */}}
@@ -44,6 +44,8 @@
 {{/* End of the question box. */}}
 </section>
 {{end}}
+{{/* The enlarged view, drawn only after a click on the picture: it covers the window, and it is one plain link, so a click anywhere closes it without any script. */}}
+{{if .CatOpen}}<a class="catview" href="/" autofocus aria-label="{{t .Lang "cat.close"}}"><img src="/tombacat-large.png" width="949" height="918" alt="tombaCat: Dev &amp; Ops Toolkit for Local LLMs"></a>{{end}}
 {{/* The page header: the brand on the left, one group of controls on the right (the same layout as the other programs of the suite). */}}
 <header class="headrow">
 {{/* The brand block on the left: the icon, the logo and the quiet line about who is behind the program. */}}
@@ -51,7 +53,7 @@
 {{/* The icon and the main heading, side by side. */}}
 <div class="brandrow">
 {{/* The tombaCat picture on a white pad, left of the icon; the main page only. Its text alternative says what the picture says. */}}
-<span class="catpad"><img class="catimg" src="/tombacat.png" width="207" height="200" alt="tombaCat: Dev &amp; Ops Toolkit for Local LLMs"></span>
+<a class="catpad" href="/?cat=open"><img class="catimg" src="/tombacat.png" width="207" height="200" alt="tombaCat: Dev &amp; Ops Toolkit for Local LLMs"></a>
 {{/* The program's icon; it is decoration, so its text alternative is empty. */}}
 <img class="appicon" src="/icon.png" width="44" height="44" alt="">
 {{/* The main heading: the logo on a light plate; its text alternative is the program name, so screen readers still hear the heading. */}}

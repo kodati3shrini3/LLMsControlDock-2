@@ -51,6 +51,7 @@
  "about.visit": "Visiter termgate.com",
  "about.visit_note": "S'ouvre dans une nouvelle fenêtre. Le lien ne contient qu'une balise de source (utm_source=llms-control-dock) ; rien sur vous ni sur votre ordinateur.",
  "about.what": "Elle montre quels modèles sont installés et lesquels sont chargés en mémoire, vous permet de charger, décharger, ajuster et supprimer des modèles, vous indique comment télécharger de nouveau un modèle supprimé et compare la rapidité de réponse des modèles testés.",
+ "cat.close": "Fermer la grande image",
  "cmp.checked": "Les adresses ont été ouvertes et lues le %v. Une page web peut changer ou disparaître plus tard.",
  "cmp.col_a": "Réponse",
  "cmp.col_q": "Question",

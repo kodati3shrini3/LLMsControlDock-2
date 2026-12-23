@@ -51,6 +51,7 @@
  "about.visit": "Visit termgate.com",
  "about.visit_note": "Opens in a new window. The link carries only a source tag (utm_source=llms-control-dock); nothing about you or your computer.",
  "about.what": "It shows which models are installed and which are loaded in memory, lets you load, unload, tune and delete models, tells you how to download a deleted model again, and compares how fast tested models answer.",
+ "cat.close": "Close the large picture",
  "cmp.checked": "The addresses were opened and read on %v. A web page can change or disappear later.",
  "cmp.col_a": "Answer",
  "cmp.col_q": "Question",

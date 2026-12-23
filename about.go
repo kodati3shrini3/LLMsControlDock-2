@@ -105,6 +105,11 @@ var appLogo []byte
 //go:embed web/tombacat.png
 var tombaCat []byte
 
+// tombaCatLarge is the same picture at full size (949 by 918 pixels), sent only when the person clicks the small one.
+//
+//go:embed web/tombacat-large.png
+var tombaCatLarge []byte
+
 // readBuildInfo reads the facts the Go tool recorded in the program; a test replaces it.
 var readBuildInfo = debug.ReadBuildInfo
 

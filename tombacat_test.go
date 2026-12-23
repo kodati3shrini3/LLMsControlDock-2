@@ -72,3 +72,37 @@ func TestTombaCatLinesUpWithTheBar(t *testing.T) {
 		t.Errorf("the picture does not line up with the bar below: %s", rule)
 	} // end of the check
 } // end of TestTombaCatLinesUpWithTheBar
+
+// TestTombaCatOpensLargeAndClosesAgain checks the enlarged view: absent at first, shown after the click with no automatic reload, and closed by a link back to the main page.
+func TestTombaCatOpensLargeAndClosesAgain(t *testing.T) {
+	// A monitor with a fake Ollama.
+	rig := newThemeRig(t)
+	// The full-size picture.
+	status, header, body := get(t, rig.h, http.MethodGet, "/tombacat-large.png")
+	// It must be served as a PNG.
+	if status != http.StatusOK || header.Get("Content-Type") != "image/png" {
+		// Report it.
+		t.Fatalf("GET /tombacat-large.png = %d %q", status, header.Get("Content-Type"))
+	} // end of the status check
+	// It must really be one, with the size the page announces.
+	cfg, err := png.DecodeConfig(bytes.NewReader([]byte(body)))
+	// Compare the size.
+	if err != nil || cfg.Width != 949 || cfg.Height != 918 {
+		// Report it.
+		t.Fatalf("large picture %dx%d, %v", cfg.Width, cfg.Height, err)
+	} // end of the size check
+	// The main page before the click.
+	_, _, closed := get(t, rig.h, http.MethodGet, "/")
+	// The small picture is a link, there is no large view, and the page updates itself.
+	if !strings.Contains(closed, `<a class="catpad" href="/?cat=open"`) || strings.Contains(closed, "tombacat-large.png") || !strings.Contains(closed, `http-equiv="refresh"`) {
+		// Report it.
+		t.Errorf("wrong page before the click")
+	} // end of the closed check
+	// The page after the click.
+	_, _, open := get(t, rig.h, http.MethodGet, "/?cat=open")
+	// The large view is a link back, and the page must not reload under it.
+	if !strings.Contains(open, `<a class="catview" href="/"`) || !strings.Contains(open, "tombacat-large.png") || strings.Contains(open, `http-equiv="refresh"`) {
+		// Report it.
+		t.Errorf("wrong enlarged view")
+	} // end of the open check
+} // end of TestTombaCatOpensLargeAndClosesAgain

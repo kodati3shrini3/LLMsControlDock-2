@@ -544,21 +544,21 @@ body > .headrow:first-child {
   min-width: 0;
 } /* end of rule */
 
-/* The icon in the header is exactly as high as the letter l of the wordmark next to it (2 rem). */
+/* The icon in the header has the same size as the app icons of the other programs of the suite (2.55 rem). */
 .hdrbrand .appicon {
   /* The width of the icon. */
-  width: 2rem;
-  /* The height of the icon: the height of the letter l. */
-  height: 2rem;
+  width: 2.55rem;
+  /* The height of the icon, the same as its width. */
+  height: 2.55rem;
   /* Corners in proportion to the size. */
-  border-radius: 7px;
+  border-radius: 9px;
   /* Two pixels at the right: with the 10 pixel gap of the brand row they make the 12 pixels that the other programs of the suite have between the icon and the wordmark. */
   margin-right: 2px;
 } /* end of rule */
 
-/* The wordmark: the picture is cropped close to the letters, so the letter l is about 88 percent of its height; 2.3 rem of picture (the height used by the other programs of the suite) make a letter l of 2 rem, the same as the icon. The width follows. */
+/* The wordmark: the picture is cropped close to the letters, so the letter l is about 88 percent of its height; 2.3 rem of picture (the height used by the other programs of the suite) make a letter l of 2 rem. The width follows. */
 .hdrbrand .applogo {
-  /* The height that makes the l as high as the icon. */
+  /* The height that makes the letter l 2 rem high. */
   height: 2.3rem;
   /* The width follows the shape of the picture. */
   width: auto;
@@ -3919,6 +3919,50 @@ button.helpclose[hidden] {
   margin: -12px -2px -12px -4px;
   /* Never squeezed in a narrow window. */
   flex: none;
+} /* end of rule */
+
+/* The enlarged tombaCat view: a dark layer over the whole window with the picture in the middle. */
+.catview {
+  /* Stays in place over the window, whatever the scroll position. */
+  position: fixed;
+  /* Reaches all four edges. */
+  inset: 0;
+  /* Above the sticky headers and the help bubbles. */
+  z-index: 20;
+  /* Lets the picture be centred. */
+  display: flex;
+  /* Centre from top to bottom. */
+  align-items: center;
+  /* Centre from left to right. */
+  justify-content: center;
+  /* Dims the page behind the picture. */
+  background: rgba(0, 0, 0, 0.82);
+  /* Shows that a click does something. */
+  cursor: zoom-out;
+} /* end of rule */
+
+/* The large picture: as large as the window allows, never beyond its own pixels, so it stays sharp. */
+.catview img {
+  /* At most 92 percent of the window width. */
+  max-width: 92vw;
+  /* At most 92 percent of the window height. */
+  max-height: 92vh;
+  /* Keep the shape when the width is limited. */
+  width: auto;
+  /* Keep the shape when the height is limited. */
+  height: auto;
+  /* The white the lettering was drawn on. */
+  background: #fff;
+  /* A white edge around the picture. */
+  padding: 12px;
+  /* The edge counts inside the two limits. */
+  box-sizing: border-box;
+} /* end of rule */
+
+/* The small picture shows that it can be enlarged. */
+.hdrbrand a.catpad {
+  /* A magnifying-glass pointer. */
+  cursor: zoom-in;
 } /* end of rule */
 
 /* The picture in the pad: header height (2.75rem row plus 2 x 12px) less the 2 x 4px white edge. */

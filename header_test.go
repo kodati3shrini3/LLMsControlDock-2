@@ -172,8 +172,8 @@ func TestHeaderStyleFollowsTheSuite(t *testing.T) {
 		"stripe": "linear-gradient(to right, var(--brand-red) 50%, var(--brand-yellow) 50%)",
 		// The flag ring from the suite.
 		"flag ring": "box-shadow: 0 0 0 1.5px var(--ctl);",
-		// The icon is as high as the letter l of the wordmark: 2 rem, with the wordmark 2.7 rem high.
-		"icon height": "height: 2rem;", "wordmark height": "height: 2.3rem;",
+		// The icon has the size of the suite's app icons (2.55 rem); the wordmark stays 2.3 rem high.
+		"icon height": "height: 2.55rem;", "wordmark height": "height: 2.3rem;",
 	} { // end of the map
 		// Look for it.
 		if !strings.Contains(css, want) {

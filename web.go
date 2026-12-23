@@ -107,6 +107,8 @@ type pageData struct {
 	DetailsTip tipView
 	// KeyOpen is true when the person opened the key to the symbols (the address then ends in ?key=open); the page does not update by itself meanwhile.
 	KeyOpen bool
+	// CatOpen is true while the tombaCat picture is shown large (the address then ends in ?cat=open); the page does not update by itself meanwhile.
+	CatOpen bool
 	// RefreshSeconds is how often the page updates itself while it is being watched.
 	RefreshSeconds int
 	// UpdatedAt is the time of day this page was made, so a person can see how fresh it is.
@@ -384,6 +386,13 @@ func addStaticRoutes(mux *http.ServeMux) {
 		// Send it.
 		w.Write(tombaCat)
 	}) // end of the tombaCat route
+	// Route: a GET request for "/tombacat-large.png" sends the full-size picture of the enlarged view.
+	mux.HandleFunc("GET /tombacat-large.png", func(w http.ResponseWriter, r *http.Request) {
+		// Tell the browser this is a PNG image.
+		w.Header().Set("Content-Type", "image/png")
+		// Send it.
+		w.Write(tombaCatLarge)
+	}) // end of the large tombaCat route
 } // end of addStaticRoutes
 
 // mainPage holds what the monitor page at "/" needs; it is built once and serves every request.
@@ -485,6 +494,8 @@ func (p *mainPage) baseData(r *http.Request, res checkResult) pageData {
 		NumbersOpen: r.URL.Query().Get("numbers") == "open",
 		// Whether the key to the symbols is open.
 		KeyOpen: r.URL.Query().Get("key") == "open",
+		// Whether the tombaCat picture is shown large.
+		CatOpen: r.URL.Query().Get("cat") == "open",
 		// The update interval.
 		RefreshSeconds: watchRefreshSeconds,
 		// When this page was made.

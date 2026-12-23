@@ -27,6 +27,8 @@ var expectedRoutes = []string{
 	"GET /systemcheck",
 	"GET /termgate-logo.png",
 	// The picture of the main page header.
+	// The full-size picture of the enlarged view.
+	"GET /tombacat-large.png",
 	"GET /tombacat.png",
 	"GET /uninstall",
 	"GET /{$}",
