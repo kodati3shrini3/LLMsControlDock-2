@@ -75,8 +75,8 @@ To update from an earlier release, follow "Update to a newer release" in the REA
 ## Verified so far
 
 - The automated suite of tests, `go vet` and the formatting check pass on Linux ARM64 for the final code of this release, built with Go 1.27.5.
-- `govulncheck` found no known vulnerabilities, and `staticcheck` found nothing. `gosec` reported 119 findings; they were read by hand, one real weakness (the model-name check above) was fixed, and the rest were judged not to be a problem for a program that can only be opened from its own computer.
-- The author looked at the final build by hand on Linux ARM64, in the browser: the main pages in the light and the dark theme, in both text sizes, the German and French pages, and the installed program after `-install`, and reported them as fine.
+- `govulncheck` found no known vulnerabilities, and `staticcheck` found nothing. `gosec` reported 121 findings. 119 of them had been read by hand, and one real weakness (the model-name check above) was fixed. The two added since are unchecked errors when the header pictures are sent to the browser, which do no harm.
+- The author checked the pages and `-install` by hand on Linux ARM64 while the features were added, and started the released Linux ARM64 file and looked at its page.
 - The six files were built on the author's own computer with Go 1.27.5 (`CGO_ENABLED=0`, `-trimpath`) from the commit tagged `v1.0.0`; they were not built by the GitHub workflow. `SHA256SUMS`, attached to this release, lists the checksum of every file: check your download against it before running it. Of the six files, only the Linux ARM64 file was run by the author with this build.
 
 ## Known limits
