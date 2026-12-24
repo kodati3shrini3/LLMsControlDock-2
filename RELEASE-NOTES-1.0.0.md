@@ -21,6 +21,11 @@ This release builds on 0.34.2. It adds a German and a French version of the web 
 | Web server limits | The web server limits how long it waits for a request and how large a request header may be, and sends three extra safety headers. |
 | Model names | A model name with a part that is only `.` or `..` is refused before it is looked up in the Ollama library. |
 | About and Help | The About page says in one sentence that the page can be opened from this computer only. The Help page has a topic about using it from another computer over an SSH tunnel. |
+| Thinking | The settings (gear) page of a model that can think shows how to switch thinking off, because this setting cannot be saved in a Modelfile. |
+| Find LLM | You can search the model list by name. |
+| Dense or MoE | Models are labelled **Dense** or **MoE** (Mixture of Experts), in Find LLM and on the main page. |
+| Deleted models | A deleted model stays on the Compare page and in the PDF and CSV, with its name struck through and a date. It is not ranked. Installing it again restores the name, and a changed copy is marked for a new test. |
+| Header picture | Click the tombaCat picture to see it large; click anywhere to close. |
 | Inside the program | The page code was split into smaller parts and every page is drawn in one shared place. This changes nothing you see; it makes the program easier to check and to change. |
 
 ## Why the network option was removed
