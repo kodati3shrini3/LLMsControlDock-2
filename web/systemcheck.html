@@ -50,7 +50,7 @@
 {{/* The version found on this computer. */}}
 <tr><th scope="row">{{t $.Lang "sc.r_found"}}</th><td>{{.Env.Found}}</td></tr>
 {{/* Go: not needed to run. */}}
-<tr><th scope="row">Go</th><td>{{t $.Lang "sc.go1"}} <strong>{{.Env.GoBuilt}}</strong>. {{t $.Lang "sc.go2"}} <strong>{{.Env.GoTested}}</strong> {{t $.Lang "sc.go3"}} <code>go.mod</code> {{t $.Lang "sc.go4"}}</td></tr>
+<tr><th scope="row">Go</th><td>{{t $.Lang "sc.go1"}} <strong>{{.Env.GoBuilt}}</strong>. {{t $.Lang "sc.go2"}} <strong>{{.Env.GoTested}}</strong>{{t $.Lang "sc.go3"}} <code>go.mod</code> {{t $.Lang "sc.go4"}}</td></tr>
 {{/* The six builds and how far each was tested. */}}
 <tr><th scope="row">{{t $.Lang "sc.r_systems"}}</th><td>{{range $i, $l := .Env.Systems}}{{if $i}}<br>{{end}}<strong>{{$l.Label}}</strong>: {{$l.Text}}{{end}}</td></tr>
 </tbody></table>

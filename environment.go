@@ -16,7 +16,7 @@ import ( // import lists the standard-library packages this file uses.
 const minimumOllama = "0.34.4"
 
 // testedGo is the Go version this project is developed and tested with (the developer's machine). A person who only runs the program does not need Go at all.
-const testedGo = "1.27.1"
+const testedGo = "1.27.5"
 
 // testedDate is the date the Windows observations below were made, with the time zone (the rule of this project: every date names its zone).
 const testedDate = "3 November 2026, Europe/Brussels"
@@ -227,7 +227,7 @@ func judgeOllamaVersion(online bool, text string) finding {
 
 // judgeGoVersion compares the Go version that built this program with the one the project is developed with; running the program needs no Go at all.
 func judgeGoVersion(built string) finding {
-	// The Go version as "1.27.1", without the "go" in front.
+	// The Go version as "1.27.5", without the "go" in front.
 	num := strings.TrimPrefix(built, "go")
 	// The same version.
 	if num == testedGo {

@@ -573,7 +573,7 @@
  "sc.found_at": "Ollama was found at",
  "sc.go1": "Not needed to run this tool. This program was built with",
  "sc.go2": "The project is developed and tested with Go",
- "sc.go3": "to build it from source, use the Go version named in the project’s",
+ "sc.go3": ". To build it from source, use the Go version named in the project’s",
  "sc.go4": "file.",
  "sc.gone1": "The program file was the copy that",
  "sc.gone2": "placed, and it was removed too.",
