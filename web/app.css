@@ -3796,6 +3796,8 @@ button.helpclose[hidden] {
 .aboutcard .langform-sub {
   /* Lower by the same extra room as the arrow. */
   top: calc(0.76rem + 0.75rem);
+  /* Further left by the same 0.75rem that the About arrow moved in, so the switch never touches it. */
+  right: calc(4.1rem + 0.75rem);
 } /* end of rule */
 
 /* On narrow screens the flags of a sub page sit in their own row under the back arrow instead of over the logo. */
