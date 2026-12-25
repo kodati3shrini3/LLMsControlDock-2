@@ -1,5 +1,7 @@
 # LLMsControlDock 1.0.1
 
+> **A newer release is available.** Please use the newest release on the [Releases page](https://github.com/kodati3shrini3/LLMsControlDock-2/releases) (1.0.2 on 25 December 2026).
+
 A small fix release for 1.0.0. It changes how two pages look; nothing else in the way the program works has changed, and your settings and results are kept.
 
 ## What is fixed
