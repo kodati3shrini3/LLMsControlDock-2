@@ -2,7 +2,7 @@
 
 A small program that watches an [Ollama](https://ollama.com) server and lets you control it from one web page: see which models are loaded, load and unload them, change their settings, test their speed and compare them. It runs on your own computer and needs nothing but Ollama and a web browser.
 
-> **Status: version 1.0.0.** Tested by hand on Ubuntu (Linux arm64) and on Windows 11 (x64) only; see "What is tested" below.
+> **Status: version 1.0.1.** Tested by hand on Ubuntu (Linux arm64) and on Windows 11 (x64) only; see "What is tested" below.
 
 ## What it does
 
