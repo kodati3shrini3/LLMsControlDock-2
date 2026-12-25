@@ -2791,6 +2791,8 @@ html[data-size="large"] svg[width="22"] {
 .aboutcard .backtop {
   /* Lower by the extra room. */
   top: calc(0.62rem + 0.75rem);
+  /* In from the right edge by the same inner space as the About text. */
+  right: 1.75rem;
 } /* end of rule */
 
 /* What follows the arrow (the heading) stops before it, so a long heading never runs under the arrow. */
@@ -3478,6 +3480,8 @@ html[data-size="large"] svg[width="22"] {
 
 /* The button row: the Find LLM button, the order choice, the reset button, and the back arrow at the right end. */
 .findaction {
+  /* The row is a paragraph: lift the paragraph width limit, so the back arrow reaches the right edge of the box. */
+  max-width: none;
   /* The parts sit in a row. */
   display: flex;
   /* On a narrow window the parts wrap to the next line. */
